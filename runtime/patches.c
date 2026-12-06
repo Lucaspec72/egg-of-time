@@ -23,7 +23,8 @@ void rt_ct_settings_defaults(CPU *cpu) {
     }
     uint32_t cfg = rt_r32(GAME_ADDR(0x020708d0u, 0x020708f0u));
     rt_w8(cfg, rt_r8(cfg) & ~0x40u);
-    rt_w8(cfg + 2, (rt_r8(cfg + 2) & ~0x18u) | 0x80u);
+    rt_w8(cfg + 2, (rt_r8(cfg + 2) & ~0x18u) |
+                   (display_setting_get(SET_BATTLE_UI_MODE) == BATTLE_UI_ENHANCED ? 0u : 0x80u));
     /* The cursor column (+0x3f02) shows the value of the option on the cursor row (+0x3f00, kept by "Defaults"). */
     rt_w8(R[0] + 0x3f02, rt_r8(R[0] + 0x3f00) == 0);
     rt_w8(R[0] + 0x3f06, 1); /* redraw the description panel, which the scene first draws for DS */
@@ -46,22 +47,46 @@ void rt_ct_title_idle(CPU *cpu) {
  * entry, returning 3 at once (the title idling into the intro still plays it). */
 static int intro_first; /* the front end's first intro is still to come */
 static int check_result; /* the front end entered at the save check, whose result is the next one read */
+_Atomic int nx2_front_end_active; /* Switch 2: the boot save-check waits a fixed number of frames; fast-forward it */
+#ifdef __SWITCH2__
+static int boot_fast_done; /* one-shot: later front-end entries (returning from Extras) must not re-arm 8x */
+__attribute__((constructor)) static void patches_process_start(void) { boot_fast_done = 0; }
+#endif
 
 void rt_ct_front_end(CPU *cpu) {
     check_result = R[0] == 0;
     intro_first = 1;
+#ifdef __SWITCH2__
+    nx2_front_end_active = !boot_fast_done;
+    rt_log("nx2 front end enter at %u ms", (unsigned)SDL_GetTicks());
+#endif
     rt_call_wrapped(cpu, "main", GAME_ADDR(0x0204bfccu, 0x0204bffcu));
+#ifdef __SWITCH2__
+    nx2_front_end_active = 0;
+    rt_log("nx2 front end leave at %u ms", (unsigned)SDL_GetTicks());
+#endif
 }
 
 void rt_ct_scene_result(CPU *cpu) {
     rt_call_wrapped(cpu, "ov007", 0x02121704u);
     if (check_result && (R[0] & 0xFFu) == 1 && display_setting_get(SET_SKIP_LOGOS)) R[0] = (R[0] & ~0xFFu) | 2;
+#ifdef __SWITCH2__
+    /* The first result ends the boot save-check. Stop fast-forwarding here
+     * and never re-arm: returning from Extras re-enters the front end, and
+     * that title/menu needs normal timing for player input and audio. */
+    if (nx2_front_end_active) boot_fast_done = 1;
+    nx2_front_end_active = 0;
+    rt_log("nx2 scene result %u at %u ms", R[0] & 0xFFu, (unsigned)SDL_GetTicks());
+#endif
     check_result = 0;
 }
 
 void rt_ct_intro(CPU *cpu) {
     int first = intro_first;
     intro_first = 0;
+#ifdef __SWITCH2__
+    rt_log("nx2 intro first=%d at %u ms", first, (unsigned)SDL_GetTicks());
+#endif
     if (first && display_setting_get(SET_SKIP_MOVIE)) R[0] = 3;
     else rt_call_wrapped(cpu, "main", GAME_ADDR(0x0204c668u, 0x0204c698u));
 }

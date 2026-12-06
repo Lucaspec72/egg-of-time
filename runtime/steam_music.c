@@ -120,6 +120,8 @@ static struct Effect { int state; uint8_t *data; SteamTrack track; } effects[EFF
 static int effects_next = -1; /* the next effect the worker unpacks (-1: not asked for yet; EFFECTS: all done) */
 static SDL_Mutex *lock;
 static SDL_Condition *wake;
+static SDL_Thread *worker_thread;
+static SDL_AtomicInt worker_stop;
 static uint64_t asked;
 
 #define LEVEL_MAX_DB 20.0f /* the most an effect is levelled by, either way */
@@ -139,6 +141,7 @@ static int SDLCALL worker(void *unused) {
     (void)unused;
     SDL_LockMutex(lock);
     for (;;) {
+        if (SDL_GetAtomicInt(&worker_stop)) break;
         Slot *s = NULL;
         for (int i = 0; i < 4 && !s; i++) {
             if (slots[i].state == QUEUED) s = &slots[i];
@@ -180,6 +183,7 @@ static int SDLCALL worker(void *unused) {
         s->track = t;
         s->state = d ? READY : FAILED;
     }
+    SDL_UnlockMutex(lock);
     return 0;
 }
 
@@ -190,10 +194,32 @@ static int start(void) {
     wake = SDL_CreateCondition();
     if (!l || !wake) return 0;
     lock = l;
-    SDL_Thread *t = SDL_CreateThread(worker, "steam music", NULL);
-    if (!t) return 0;
-    SDL_DetachThread(t); /* waits for work until the program ends */
+    SDL_SetAtomicInt(&worker_stop, 0);
+    worker_thread = SDL_CreateThread(worker, "steam music", NULL);
+    if (!worker_thread) return 0;
     return 1;
+}
+
+/* Quit cleanly: a relaunch inside one HBmenu process must not leave a worker
+ * using slot state that the new session is about to reuse. */
+void steam_music_shutdown(void) {
+    if (!lock) return;
+    SDL_SetAtomicInt(&worker_stop, 1);
+    SDL_BroadcastCondition(wake);
+    SDL_WaitThread(worker_thread, NULL);
+    worker_thread = NULL;
+    SDL_DestroyCondition(wake), wake = NULL;
+    SDL_DestroyMutex(lock), lock = NULL;
+    for (int i = 0; i < 4; i++) {
+        free(slots[i].data);
+        memset(&slots[i], 0, sizeof slots[i]);
+    }
+    for (int i = 0; i < EFFECTS; i++) {
+        free(effects[i].data);
+        memset(&effects[i], 0, sizeof effects[i]);
+    }
+    effects_next = -1;
+    asked = 0;
 }
 
 int steam_music_has(const char *seq) {

@@ -9,6 +9,12 @@
 #include <stdlib.h>
 
 #include "sound.h"
+#ifdef __SWITCH2__
+#include "ns2_audiolog.h" /* anomaly-only, no I/O on the audio path */
+#ifndef SPU_CAPTURE
+#include "ns2_gameshare.h" /* queue the guest's copy of the mix */
+#endif
+#endif
 
 #define LATENCY_MIN 0.04 /* seconds queued when output (re)starts, and the most allowed before dropping */
 #define LATENCY_MAX 0.15
@@ -121,7 +127,7 @@ static void adpcm_seek(SpuChannel *c, uint32_t i, uint32_t end) {
 }
 
 /* A sample mod in place of the channel's data (sound_mod.c): 16-bit mono at its own rate, `step` scaled to it. */
-static void mix_mod(SpuChannel *c, const SpuMod *m, float *out, uint32_t frames, float gl, float gr, double step) {
+static void mix_mod(SpuChannel *c, const SpuMod *m, float *out, float *g, float ggl, float ggr, uint32_t frames, float gl, float gr, double step) {
     uint32_t end;
     int32_t loop;
     const int16_t *d = sound_mod_data(m->id - 1, &end, &loop);
@@ -137,6 +143,7 @@ static void mix_mod(SpuChannel *c, const SpuMod *m, float *out, uint32_t frames,
         float s = (s0 + (s1 - s0) * frac) * (1.0f / 32768.0f);
         out[f * 2] += s * gl;
         out[f * 2 + 1] += s * gr;
+        if (g) g[f * 2] += s * ggl, g[f * 2 + 1] += s * ggr;
         c->pos += step;
         if (c->pos >= end) {
             if (loop < 0 || (uint32_t)loop >= end) {
@@ -148,11 +155,11 @@ static void mix_mod(SpuChannel *c, const SpuMod *m, float *out, uint32_t frames,
     }
 }
 
-static void mix_pcm(SpuChannel *c, float *out, uint32_t frames, float gl, float gr, double step) {
+static void mix_pcm(SpuChannel *c, float *out, float *g, float ggl, float ggr, uint32_t frames, float gl, float gr, double step) {
     uint32_t end, loop;
     const SpuMod *m = &spu_mod[c - spu_ch];
     if (m->id) {
-        mix_mod(c, m, out, frames, gl, gr, step);
+        mix_mod(c, m, out, g, ggl, ggr, frames, gl, gr, step);
         return;
     }
     sample_span(c, &end, &loop);
@@ -175,6 +182,7 @@ static void mix_pcm(SpuChannel *c, float *out, uint32_t frames, float gl, float 
         float s = (s0 + (s1 - s0) * frac) * (1.0f / 32768.0f);
         out[f * 2] += s * gl;
         out[f * 2 + 1] += s * gr;
+        if (g) g[f * 2] += s * ggl, g[f * 2 + 1] += s * ggr;
         c->pos += step;
         if (c->pos >= end) {
             if (c->repeat == SPU_LOOP_ONESHOT || end == loop) {
@@ -192,7 +200,7 @@ static void mix_pcm(SpuChannel *c, float *out, uint32_t frames, float gl, float 
 }
 
 /* Square wave (channels 8-13) or noise (14-15), stepped at the timer rate; c->pos is the step phase. */
-static void mix_psg(SpuChannel *c, int ch, float *out, uint32_t frames, float gl, float gr, double step) {
+static void mix_psg(SpuChannel *c, int ch, float *out, float *g, float ggl, float ggr, uint32_t frames, float gl, float gr, double step) {
     uint32_t phase = (uint32_t)c->pos & 7;
     double sub = c->pos - (uint32_t)c->pos;
     int noise = ch >= 14;
@@ -202,6 +210,7 @@ static void mix_psg(SpuChannel *c, int ch, float *out, uint32_t frames, float gl
         else if (ch >= 8) s = c->duty < 7 && phase <= (uint32_t)c->duty ? 1.0f : -1.0f;
         out[f * 2] += s * gl;
         out[f * 2 + 1] += s * gr;
+        if (g) g[f * 2] += s * ggl, g[f * 2 + 1] += s * ggr;
         sub += step;
         while (sub >= 1.0) {
             sub -= 1.0;
@@ -212,19 +221,57 @@ static void mix_psg(SpuChannel *c, int ch, float *out, uint32_t frames, float gl
     c->pos = phase + sub;
 }
 
+/* GameShare sync: hold the host back by queueing silence, or reduce an
+ * existing delay by dropping that many outgoing frames. The guest's own
+ * delay is handled by ns2_gameshare.cpp. */
+#if defined(__SWITCH2__) && !defined(SPU_CAPTURE)
+static uint32_t host_skip;
+
+void spu_skip_host(uint32_t frames) { host_skip += frames; }
+
+void spu_delay_host(uint32_t frames) {
+    static const float silence[SPU_RATE / 25 * 2] = {0}; /* 40 ms of stereo */
+    if (!stream) return;
+    uint32_t chunk = SPU_RATE / 25;
+    while (frames) {
+        uint32_t n = SDL_min(frames, chunk);
+        if (!SDL_PutAudioStreamData(stream, silence, (int)(n * 2 * sizeof(float)))) break;
+        frames -= n;
+    }
+}
+#endif
+
 static void output(const float *buf, uint32_t frames) {
 #ifdef SPU_CAPTURE /* the audio dump's own copy of the mixer (sound_dump.c) */
     SPU_CAPTURE(buf, frames);
     return;
 #endif
+#if defined(__SWITCH2__) && !defined(SPU_CAPTURE)
+    if (host_skip) { /* a live delay reduction: let the queue drain faster */
+        uint32_t n = SDL_min(frames, host_skip);
+        buf += n * 2, frames -= n, host_skip -= n;
+        if (!frames) return;
+    }
+#endif
     int bytes = (int)(frames * 2 * sizeof(float));
     if (stream) {
         int queued = SDL_GetAudioStreamQueued(stream);
+#ifdef __SWITCH2__
+        if (queued == 0) ns2_audio_event(AUDIO_EVT_UNDERRUN, queued, bytes, 0);
+        if (queued >= (int)(SPU_RATE * LATENCY_MAX) * 2 * (int)sizeof(float))
+            ns2_audio_event(AUDIO_EVT_OVERRUN_DROP, queued, bytes, 0);
+#endif
         if (queued == 0) { /* (re)start: queue some silence so host scheduling jitter does not underrun */
             static float silence[SPU_RATE / 25 * 2]; /* LATENCY_MIN */
             SDL_PutAudioStreamData(stream, silence, sizeof silence);
         }
-        if (queued < (int)(SPU_RATE * LATENCY_MAX) * 2 * (int)sizeof(float)) SDL_PutAudioStreamData(stream, buf, bytes);
+        if (queued < (int)(SPU_RATE * LATENCY_MAX) * 2 * (int)sizeof(float)) {
+            if (!SDL_PutAudioStreamData(stream, buf, bytes)) {
+#ifdef __SWITCH2__
+                ns2_audio_event(AUDIO_EVT_PUT_FAIL, queued, bytes, 0);
+#endif
+            }
+        }
     }
     if (wav) {
         int16_t pcm[2048];
@@ -238,26 +285,68 @@ static void output(const float *buf, uint32_t frames) {
     }
 }
 
-void spu_render(double seconds, int speed, uint16_t normal, uint16_t muted, int music_speed) {
+void spu_render(double seconds, int speed, uint16_t normal, uint16_t muted, int music_speed,
+                const SpuGuestMix *guest, const SpuGuestMix *host) {
     static float buf[SPU_RATE / 10 * 2];
+#if defined(__SWITCH2__) && !defined(SPU_CAPTURE)
+    static float gbuf[SPU_RATE / 10 * 2];
+    static int16_t gpcm[SPU_RATE / 10 * 2];
+    SpuGuestMix gm = {0};
+    int guest_on = guest && guest->enabled, host_filter = host && host->enabled;
+    if (guest_on) gm = *guest, gm.out = gbuf;
+#endif
     frac_frames += seconds * SPU_RATE;
     uint32_t frames = (uint32_t)frac_frames;
+#ifdef __SWITCH2__
+    if (frames > SPU_RATE / 10) ns2_audio_event(AUDIO_EVT_TIME_DROP, (int)frames, (int)(seconds * 1000.0), 0);
+#endif
     if (frames > SPU_RATE / 10) frames = SPU_RATE / 10; /* host stall: drop the rest */
     frac_frames -= (uint32_t)frac_frames;
     if (frames == 0) return;
     memset(buf, 0, frames * 2 * sizeof(float));
+#if defined(__SWITCH2__) && !defined(SPU_CAPTURE)
+    if (guest_on) memset(gbuf, 0, frames * 2 * sizeof(float));
+#endif
     for (int ch = 0; ch < SPU_CHANNELS; ch++) {
         SpuChannel *c = &spu_ch[ch];
         if (!c->active) continue;
         uint32_t timer = SDL_clamp(c->timer, 0x10u, 0xFFFFu);
         double step = SPU_CLOCK / timer / SPU_RATE * (normal >> ch & 1 ? 1 : speed);
         float vol = muted >> ch & 1 ? 0 : c->volume; /* muted: still played, so it ends on time */
+#if defined(__SWITCH2__) && !defined(SPU_CAPTURE)
+        if (host_filter && !(host->spu_mask >> ch & 1)) vol = 0; /* Audio Host selection */
+#endif
         float gl = vol * (127 - c->pan) / 127.0f, gr = vol * c->pan / 127.0f;
-        if (c->format == SPU_PSG) mix_psg(c, ch, buf, frames, gl, gr, step);
-        else mix_pcm(c, buf, frames, gl, gr, step);
+        float ggl = 0, ggr = 0;
+#if defined(__SWITCH2__) && !defined(SPU_CAPTURE)
+        if (guest_on && (gm.spu_mask >> ch & 1)) {
+            ggl = c->volume * (127 - c->pan) / 127.0f;
+            ggr = c->volume * c->pan / 127.0f;
+        }
+#endif
+#if defined(__SWITCH2__) && !defined(SPU_CAPTURE)
+        if (c->format == SPU_PSG) mix_psg(c, ch, buf, guest_on ? gbuf : NULL, ggl, ggr, frames, gl, gr, step);
+        else mix_pcm(c, buf, guest_on ? gbuf : NULL, ggl, ggr, frames, gl, gr, step);
+#else
+        if (c->format == SPU_PSG) mix_psg(c, ch, buf, NULL, 0, 0, frames, gl, gr, step);
+        else mix_pcm(c, buf, NULL, 0, 0, frames, gl, gr, step);
+#endif
     }
-    music_mix(buf, frames, music_speed, speed, muted != 0);
+#if defined(__SWITCH2__) && !defined(SPU_CAPTURE)
+    music_mix(buf, frames, music_speed, speed, muted != 0, guest_on ? &gm : NULL, host_filter ? host : NULL);
+#else
+    music_mix(buf, frames, music_speed, speed, muted != 0, NULL, NULL);
+#endif
     for (uint32_t i = 0; i < frames * 2; i++) buf[i] = SDL_clamp(buf[i] * spu_master, -1.0f, 1.0f);
+#if defined(__SWITCH2__) && !defined(SPU_CAPTURE)
+    if (guest_on) {
+        for (uint32_t i = 0; i < frames * 2; i++) {
+            float v = SDL_clamp(gbuf[i] * spu_master, -1.0f, 1.0f);
+            gpcm[i] = (int16_t)(v < 0 ? v * 32768.0f : v * 32767.0f);
+        }
+        ns2_gameshare_queue_audio(gpcm, frames);
+    }
+#endif
     output(buf, frames);
 }
 

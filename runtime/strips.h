@@ -27,6 +27,10 @@ void strips_run(int pool, StripFn fn, void *ctx, int x0, int x1);
  * returns once it is done. One at a time, from the game thread. */
 int strips_side(void (*fn)(void *ctx), void *ctx);
 void strips_side_wait(void);
+/* Boot probe: post a no-op job and check that a live side thread acknowledges
+ * it. If not, disables the side path so the game thread never spins in
+ * strips_side_wait(). Returns 1 when side rendering is usable. */
+int strips_side_probe(Uint64 timeout_ns);
 int strips_sleeping(void);   /* helpers and side thread asleep now (test) */
 int strips_threads(void);    /* all of them, the game thread's included */
 int strips_worker(void);     /* the calling thread's worker number (StripFn) */

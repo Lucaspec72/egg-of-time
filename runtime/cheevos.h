@@ -5,6 +5,8 @@
 
 /* Host thread, before the game starts: logs in with retroachievements.ini, if it holds a login. */
 void cheevos_init(void);
+/* Host thread, at shutdown: matched teardown for curl/socket global state. */
+void cheevos_shutdown(void);
 /* Game thread, once per game frame (VBlank): checks the achievements against the game's memory. */
 void cheevos_frame(void);
 /* Game thread: the game was powered on again or a save state loaded; achievements start watching afresh. */

@@ -6,6 +6,8 @@
  * on time), everything up to "now" is raised. A host timer requests a poll every millisecond. */
 #include <SDL3/SDL.h>
 
+#include <stdlib.h>
+
 #include "battle_list.h"
 #include "cheats.h"
 #include "cheevos.h"
@@ -29,6 +31,7 @@ static uint64_t line_done; /* absolute index of the last scanline whose events w
  * step waits for the interrupts the previous one raised (sched_update). */
 enum { LINE_STARTED, LINE_DRAWN, LINE_HBLANK };
 static int line_phase = LINE_HBLANK;
+static int game_waiting; /* the game thread is in rt_halt */
 
 #define VIDEO_MAX_LAG 192u /* lines */
 
@@ -84,10 +87,31 @@ static uint16_t lyc(void) {
     return (uint16_t)((ds >> 8) | ((ds & 0x80) << 1));
 }
 
+/* Temporary boot-hang tracing. Opt in with EGG_NX2_DEBUG=1; on every launch these
+ * two logs were ~97% of eggoftime.log and cost measurable time during boot. */
+#ifdef __SWITCH2__
+static int nx2_debug(void) {
+    static int on = -1;
+    if (on < 0) on = getenv("EGG_NX2_DEBUG") != NULL;
+    return on;
+}
+#endif
+
 /* Video time is the line whose events were raised last; it trails the host clock while drawing waits for
  * an interrupt handler (sched_update). Register reads catch up first. */
 uint16_t video_vcount(void) {
     sched_update();
+#ifdef __SWITCH2__
+    if (nx2_debug()) {
+        static unsigned vcalls;
+        uint64_t now = sched_now();
+        if (++vcalls <= 6 || (vcalls % 600) == 0)
+            rt_log("nx2 vcount %u v=%u now=%llu line=%llu done=%u phase=%d wait=%d",
+                   vcalls, (unsigned)(line_done % RT_FRAME_LINES),
+                   (unsigned long long)now, (unsigned long long)(now / RT_LINE_CYCLES),
+                   line_done, line_phase, game_waiting);
+    }
+#endif
     return (uint16_t)(line_done % RT_FRAME_LINES);
 }
 
@@ -278,7 +302,6 @@ void dma_trigger(int start_mode) {
  * gate's OBJ window square, a BG missing (fast forward beside the gate after Lucca arrives). Held lines catch up
  * once it waits, so game speed does not change. */
 #define FRAME_HOLD_MAX 128u /* lines */
-static int game_waiting; /* the game thread is in rt_halt */
 
 /* Fast forward: the game waits for VBlank discarding any already raised (OS_WaitVBlankIntr), so a frame whose
  * work is not done by line 192 loses the VBlank and a whole frame of game time. At 2x a frame has half the host
@@ -331,7 +354,9 @@ void sched_update(void) {
         }
         if (line_phase == LINE_STARTED) {
             uint32_t l = (uint32_t)(line_done % RT_FRAME_LINES);
-            if (l < 192) video_render_line((int)l);
+            if (l < 192) {
+                video_render_line((int)l);
+            }
             line_phase = LINE_DRAWN;
         } else if (line_done >= line) {
             break;
@@ -346,7 +371,9 @@ void sched_update(void) {
             /* A frame started after the hold ran out (the game never waited): stop at line 0, or catching up the
              * held lines in this call passes it unseen, and code that busy-waits for VCOUNT 0 (crt0, before
              * interrupts are set up) misses it every frame and never boots. */
-            if (line_done % RT_FRAME_LINES == 0 && !game_waiting) break;
+            if (line_done % RT_FRAME_LINES == 0 && !game_waiting) {
+                break;
+            }
         }
     }
     timers_update(now);
@@ -386,13 +413,23 @@ int rt_stop_game(uint32_t timeout_ms) {
 }
 
 /* Requests a poll every 0.5 ms so long-running game code still sees interrupts and video timing. */
+static SDL_Thread *ticker_thread;
+static SDL_AtomicInt ticker_stop;
 static int SDLCALL poll_ticker(void *arg) {
     (void)arg;
-    for (;;) {
+    while (!SDL_GetAtomicInt(&ticker_stop)) {
         SDL_DelayPrecise(500000);
         rt_poll_pending = 1;
     }
     return 0;
+}
+
+void sched_shutdown(void) {
+    SDL_SetAtomicInt(&ticker_stop, 1);
+    if (ticker_thread) {
+        SDL_WaitThread(ticker_thread, NULL);
+        ticker_thread = NULL;
+    }
 }
 
 void sched_init(void) {
@@ -402,13 +439,18 @@ void sched_init(void) {
     irq_flags = 0;
     line_done = 0;
     line_phase = LINE_HBLANK;
+    /* A relaunch can reuse a process image without clearing statics. A stale
+     * speed of 0 freezes sched_now() and the game hangs at its first wait. */
+    speed = 1;
+    SDL_SetAtomicInt(&speed_wanted, 0);
+    game_waiting = 0;
+    ff_hold_since = 0;
     memset(timers, 0, sizeof timers);
     memset(dmas, 0, sizeof dmas);
-    static SDL_Thread *ticker;
-    if (!ticker) {
-        ticker = SDL_CreateThread(poll_ticker, "poll ticker", NULL);
-        if (!ticker) rt_fatal(NULL, "cannot start poll ticker: %s", SDL_GetError());
-        SDL_DetachThread(ticker);
+    if (!ticker_thread) {
+        SDL_SetAtomicInt(&ticker_stop, 0);
+        ticker_thread = SDL_CreateThread(poll_ticker, "poll ticker", NULL);
+        if (!ticker_thread) rt_fatal(NULL, "cannot start poll ticker: %s", SDL_GetError());
     }
 }
 
@@ -436,6 +478,12 @@ static uint64_t next_event_delay(void) {
 }
 
 void rt_halt(CPU *cpu) {
+    static unsigned halt_calls;
+#ifdef __SWITCH2__
+    if (nx2_debug() && (++halt_calls <= 3 || (halt_calls % 600) == 0))
+        rt_log("nx2 halt %u now=%llu line=%u irq=%x wanted=%d", halt_calls,
+               (unsigned long long)sched_now(), line_done, io_get32(0x208), irq_wanted());
+#endif
     game_waiting = 1;
     for (;;) {
         park_on_quit();

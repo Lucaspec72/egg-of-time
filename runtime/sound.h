@@ -38,12 +38,30 @@ typedef struct SpuMod {
 extern SpuMod spu_mod[SPU_CHANNELS];
 
 void spu_open_output(void);    /* host thread, once at startup */
+#ifdef __SWITCH2__
+/* GameShare sync: insert `frames` of silence into the host's audio stream, or
+ * skip that many outgoing frames to shorten an already-applied delay. */
+void spu_delay_host(uint32_t frames);
+void spu_skip_host(uint32_t frames);
+#endif
 void spu_reset(void);
 void spu_start(int ch);        /* key on: restart playback with the channel's current settings */
+
+/* Optional GameShare guest mix, filled in the same pass as the host's so no
+ * decoder or channel position advances twice. `out` is set by spu.c. */
+typedef struct {
+    int enabled;      /* a guest session is active and audio is wanted */
+    float *out;       /* guest float stereo buffer (spu.c's own) */
+    uint16_t spu_mask;/* SPU channels routed to the guest */
+    int music;        /* Steam music sources routed to the guest */
+    int effects;      /* Steam effect sources routed to the guest */
+} SpuGuestMix;
+
 /* Game thread: mix this much output (host time) and queue it. Fast forward: channels play `speed` times faster
  * (higher), except those in `normal`; the music mods play music_speed times faster. Channels in `muted` are
- * silent. */
-void spu_render(double seconds, int speed, uint16_t normal, uint16_t muted, int music_speed);
+ * silent. `guest` may be NULL; the host mix is unchanged either way. */
+void spu_render(double seconds, int speed, uint16_t normal, uint16_t muted, int music_speed,
+                const SpuGuestMix *guest, const SpuGuestMix *host);
 
 void snd_reset(void);
 void snd_command_list(uint32_t list); /* ARM9 -> ARM7 SOUND message: linked list of SNDCommand */
@@ -60,7 +78,8 @@ int music_is_bgm(int pno);                      /* the player's sequence is one 
 void music_player(int pno, int running, int db); /* every driver frame: playing (not paused), volume in 0.1 dB */
 /* Adds the replacements to float stereo output at SPU_RATE, the music's `speed` and the effects' effect_speed (1
  * or 2) times faster; muted effects play on silent. */
-void music_mix(float *out, uint32_t frames, int speed, int effect_speed, int effects_muted);
+void music_mix(float *out, uint32_t frames, int speed, int effect_speed, int effects_muted,
+               const SpuGuestMix *guest, const SpuGuestMix *host);
 /* EGG_STEAMMUSIC_CHECK: plays a Steam track (seq, its reference t, given up) as music_mix would, seeks to its loop
  * start and reads one packet: 1 when the packet starts within a block (1024 samples) before the loop start, and
  * *landed its first sample; 0 when the seek failed or landed elsewhere. */

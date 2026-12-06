@@ -6,6 +6,9 @@
 /* Host thread: while a replacement plays, draws its latest frame over the whole window (letterboxed) and returns
  * 1; returns 0 when none is playing. */
 int movie_draw(SDL_Renderer *ren);
+/* TATE: draw the latest frame rotated -90 into `foot` (a 192x256 slot scaled
+ * in render coordinates), letterboxed to the video's aspect. */
+int movie_draw_rotated(SDL_Renderer *ren, const SDL_FRect *foot);
 /* Any thread: 1 while a cutscene plays, a replacement or the game's own player. */
 int movie_running(void);
 /* A state load or reboot drops the game's threads, a cutscene's call among them: none plays now. */

@@ -1,4 +1,4 @@
-/* The one-screen DS-mode battle UI (battle_ui.h).
+/* The Enhanced battle UI (battle_ui.h).
  *
  * The bottom screen's battle menu is built of steel buttons (captured 2026-11-30, the Blue Imp battle in DS mode):
  * each has a bright top rim (206, 206, 214) a row below its outer edge, and ends in a black row; an unusable slot
@@ -17,9 +17,31 @@
 
 #include <SDL3/SDL.h>
 
+#include "dispatch.h"
+#include "rt.h"
+#include "ui_font.h"
 #include "ui_panel.h"
+#include "ui_text.h"
 
 enum { W = 256, H = 192, MIN_RUN = 16, MAX_BUTTONS = 48 };
+
+/* Authoritative battle state in overlay-0 RAM (USA; JP offsets where known,
+ * +0x20 guesses where not). These replace pixel-based state detection. */
+#define BU_WON GAME_ADDR(0x02119520u, 0x02119540u)
+#define BU_ACTIVE GAME_ADDR(0x0211afb8u, 0x0211afd8u) /* 2: no menu, 3: menu open (empirical) */
+#define BU_SLOT GAME_ADDR(0x0211af6bu, 0x0211af8bu)   /* acting member, 0xFF: none */
+#define BU_TARGET GAME_ADDR(0x0211af89u, 0x0211afa9u) /* target choice open */
+#define BU_LIST GAME_ADDR(0x0211af71u, 0x0211af91u)   /* 1: techs, 2: items */
+
+BuiState battle_ui_state_from_game(void) {
+    if (!rt_overlay_resident(3) || rt_r8(BU_WON)) return BUI_NONE;
+    if (rt_r8(BU_ACTIVE) != 3 || rt_r8(BU_SLOT) == 0xFF) return BUI_IDLE;
+    if (rt_r8(BU_TARGET)) return BUI_TARGETS;
+    int list = rt_r8(BU_LIST);
+    if (list == 1) return BUI_TECHS;
+    if (list == 2) return BUI_ITEMS;
+    return BUI_COMMANDS;
+}
 
 static int channel(uint32_t p, int shift) { return (int)(p >> shift & 0xFF); }
 
@@ -116,7 +138,6 @@ int battle_ui_buttons(const uint32_t *s, BuiButton *out, int max) {
 }
 
 /* The sorts of button, by their size and place. */
-static int is_bar(const BuiButton *b) { return b->y >= 150 && b->w >= 150; }
 static int is_choice_area(const BuiButton *b) { return !b->arrow && b->y >= 28 && b->y < 160; }
 static int is_command(const BuiButton *b) { return is_choice_area(b) && b->w >= 60 && b->w <= 90 && b->h >= 30 && b->h < 60; }
 static int is_card(const BuiButton *b) { return is_choice_area(b) && b->w >= 50 && b->w <= 90 && b->h >= 60; } /* a member's portrait and name */
@@ -124,27 +145,9 @@ static int is_row(const BuiButton *b) { return is_choice_area(b) && b->w >= 200 
 static int is_header(const BuiButton *b) { return is_choice_area(b) && b->w >= 200 && b->y < 50; }
 static int is_cell(const BuiButton *b) { return is_choice_area(b) && b->w >= 90 && b->w <= 130; }
 
-static BuiState state_of(const BuiButton *b, int n) {
-    int bar = 0, header = 0, rows = 0, cells = 0, commands = 0, cards = 0;
-    for (int i = 0; i < n; i++) {
-        bar |= is_bar(&b[i]);
-        header |= is_header(&b[i]);
-        rows += is_row(&b[i]);
-        cells += is_cell(&b[i]);
-        commands += is_command(&b[i]);
-        cards += is_card(&b[i]);
-    }
-    if (!bar) return BUI_NONE;
-    if (header && (cells || cards)) return BUI_TARGETS; /* enemies' names, or the party's cards (an item) */
-    if (rows) return BUI_TECHS;
-    if (cells) return BUI_ITEMS;
-    if (commands >= 2) return BUI_COMMANDS;
-    return BUI_IDLE;
-}
-
 BuiState battle_ui_state(const uint32_t *bottom) {
-    BuiButton b[MAX_BUTTONS];
-    return state_of(b, battle_ui_buttons(bottom, b, MAX_BUTTONS));
+    (void)bottom;
+    return battle_ui_state_from_game();
 }
 
 int battle_ui_lit(const uint32_t *bottom, BuiState s) {
@@ -387,7 +390,7 @@ int battle_ui_entries(const uint32_t *bottom, BuiState *s, BuiButton *out, int m
     BuiButton b[MAX_BUTTONS];
     int n = battle_ui_buttons(bottom, b, MAX_BUTTONS), k = 0, first_y = -1;
     *down = *up = 0;
-    *s = state_of(b, n);
+    *s = battle_ui_state_from_game();
     if (*s != BUI_TECHS && *s != BUI_ITEMS) return 0;
     for (int i = 0; i < n && k < max; i++) { /* from the top, then left to right (battle_ui_buttons' order) */
         if (*s == BUI_TECHS ? !is_row(&b[i]) : !is_cell(&b[i])) continue;
@@ -455,6 +458,9 @@ void battle_ui_size(int cw, int ch, int zoom_ui, int *w, int *h) {
 
 int battle_ui_compose(uint32_t *layer, int w, int h, const uint32_t *bottom, const BuiList *l, BuiHit *hits, int max_hits,
                       BuiState *state) {
+    /* display.c only calls this while a battle UI is wanted; do not add a
+     * second gate here — transient differences between the two threads used
+     * to blank the whole layer for a frame. */
     for (int i = 0; i < w * h; i++) layer[i] = 0;
     /* While a list is gathered (battle_list.c) the game's chosen entry walks the list, and its tabs light with it
      * (Dual Tech, say): the layer is composed from the bottom screen as it was when the gathering began. */
@@ -468,10 +474,10 @@ int battle_ui_compose(uint32_t *layer, int w, int h, const uint32_t *bottom, con
     }
     BuiButton b[MAX_BUTTONS];
     int n = battle_ui_buttons(bottom, b, MAX_BUTTONS);
-    BuiState st = state_of(b, n);
+    BuiState st = battle_ui_state_from_game();
     if (state) *state = st;
-    if (st == BUI_NONE) return 0;
     Out o = {layer, w, h, bottom, hits, 0, max_hits};
+    if (st == BUI_NONE) return 0;
     const BuiButton *run = NULL, *back = NULL, *help = NULL;
     for (int i = 0; i < n; i++) {
         if (b[i].y < 150) continue;

@@ -57,11 +57,13 @@ enum {
 enum { DMA_START_IMMEDIATE, DMA_START_VBLANK, DMA_START_HBLANK, DMA_START_DISPLAY, DMA_START_MAINMEM,
        DMA_START_CARD, DMA_START_GBA, DMA_START_GXFIFO };
 void sched_init(void);
+void sched_shutdown(void); /* stop and join the poll ticker before SDL_Quit */
 uint64_t sched_now(void); /* emulated cycles since boot */
 int sched_video_lag(void); /* lines the host clock is ahead of video (game thread): the frames run behind */
 void rt_set_speed(int speed); /* fast forward: emulated time runs this many times the host's (any thread) */
 int sched_speed(void);        /* the speed emulated time runs at now (game thread) */
 void sched_update(void);  /* raise every event up to now */
+void rt_game_unload(void); /* release the game module's JIT mapping on quit */
 void irq_raise(uint32_t bits);
 uint32_t irq_if(void);
 void irq_ack(uint32_t bits);
@@ -118,6 +120,11 @@ extern volatile int rt_touch_down, rt_touch_x, rt_touch_y; /* bottom-screen pixe
 extern CPU *rt_cur_cpu; /* CPU state of the running game thread */
 void rt_threads_run(void (*boot)(CPU *cpu)); /* runs the game; returns only when it stops */
 void rt_threads_log(void);                     /* racy snapshot of every thread's return stack */
+void nx2_trace(uint32_t addr, unsigned kind);  /* NX2 diagnostic ring buffer */
+void nx2_trace_dump(void);
+void nx2_trace_name(const char *name);
+extern int nx2_save_recovered_from_backup;
+extern _Atomic int nx2_front_end_active; /* only the game's save-check scene: frame-paced, run it fast */
 /* Calls a game function from runtime C code with arguments in r0-r2; returns r0. */
 uint32_t rt_call_game(CPU *cpu, uint32_t addr, uint32_t a0, uint32_t a1, uint32_t a2);
 
@@ -155,6 +162,7 @@ extern char rt_state_save_path[1024];  /* file for the next RT_STATE_SAVE, clear
 int rt_state_writing(void);                    /* a saved state's file is still being written (state.c) */
 extern char rt_state_refused[1024];            /* the last state file RT_STATE_LOAD refused (checked first) */
 int rt_state_wait_written(uint32_t timeout_ms); /* waits for it, up to timeout_ms; 1 once nothing is left to write */
+void rt_state_shutdown(void); /* stop and join the state writer before SDL_Quit */
 void rt_state_poll(CPU *cpu);
 typedef struct RtStateIO RtStateIO;
 /* Writes, checks or reads one tagged block; modules call it for each piece of their state. */

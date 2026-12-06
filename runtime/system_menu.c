@@ -39,6 +39,8 @@
  * highlighted row's label lit and its value framed in the game's cursor teal. */
 #include <SDL3/SDL.h>
 
+#include <stdio.h>
+
 #include "cheevos.h"
 #include "controls.h"
 #include "display.h"
@@ -49,6 +51,9 @@
 #include "sound_dump.h"
 #include "single_screen.h"
 #include "steam_edges.h"
+#ifdef __SWITCH2__
+#include "ns2_gameshare.h"
+#endif
 #include "steam_text.h"
 #include "system_menu.h"
 #include "ui_font.h"
@@ -66,9 +71,10 @@
 #define ROW_CHEEVOS (SET_COUNT + 3)
 #define ROW_DUMP (SET_COUNT + 4)
 #define ROW_DUMP_AUDIO (SET_COUNT + 5)
-#define ROW_STEAM_PATH (SET_COUNT + 6) /* the Connect Steam version page's first row */
-#define ROW_QUIT (SET_COUNT + 7)   /* Quit to title: the last row */
-#define ROW_COUNT (SET_COUNT + 8)
+#define ROW_GAMESHARE (SET_COUNT + 6) /* opens the GameShare options page */
+#define ROW_STEAM_PATH (SET_COUNT + 7) /* the Connect Steam version page's first row */
+#define ROW_QUIT (SET_COUNT + 8)   /* Quit to title: the last row */
+#define ROW_COUNT (SET_COUNT + 9)
 #define ROW_RESET CTL_COUNT /* the Controls page's last row */
 #define ROWS_SHOWN 8        /* between the header and the footer */
 #define CH_SLOT 2           /* rows an achievement takes on the RetroAchievements page */
@@ -79,7 +85,16 @@ static const char *const descriptions[ROW_COUNT] = {
     [SET_LANGUAGE_JP] = "Game text. Applies at the next start.",
     [SET_WINDOW] = "How the game window is shown.",
     [SET_LAYOUT] = "Which screens are shown, and how.",
+#ifdef __SWITCH2__
+    [SET_SECOND] = "Use another Nintendo Switch system as the bottom screen in Dual Screen (DS) Mode.",
+#else
     [SET_SECOND] = "The other screen in its own window.",
+#endif
+    [SET_GS_HOST_AUDIO] = "Which sounds this console plays: effects, music (movies too), or neither.",
+    [SET_GAMESHARE_AUDIO] = "Which sounds this console plays: effects, music (movies too), or neither.",
+    [SET_GS_DELAY] = "Audio sync: + delays host, - delays guest. Applies immediately.",
+    [SET_BATTLE_UI_MODE] = "Enhanced: single-screen battle menu with touch controls. Classic: the game's original menu.",
+    [SET_TATE_GAP] = "Space between the two screens in Tate mode, like the DS hinge.",
     [SET_RESOLUTION] = "Size the screens are drawn at.",
     [SET_ASPECT] = "Wider shows more of the world.",
     [SET_ZOOM] = "More of the world, at a smaller scale.",
@@ -92,6 +107,7 @@ static const char *const descriptions[ROW_COUNT] = {
     [SET_STEAM_SOUNDS] = "Steam release's sound effects.",
     [SET_STEAM_TEXT] = "Steam release's text. Applies at next start.",
     [SET_STEAM_LANG] = "Steam text language. Applies at next start.",
+    [ROW_GAMESHARE] = "DS GameShare: another Nintendo Switch as second screen and controller.",
     [ROW_STEAM] = "Use your copy of the Steam release.",
     [ROW_STEAM_PATH] = "The folder of the Steam release.",
     [SET_MINIMAP] = "The bottom screen's map, at the top left.",
@@ -106,10 +122,12 @@ static const char *const descriptions[ROW_COUNT] = {
     [SET_MODS] = "Replacement movies, music and sounds.",
     [SET_FONT_BIG] = "Letter height of the big font's font file.",
     [SET_FONT_SMALL] = "Letter height of the small font's font file.",
-    [SET_FF_MUSIC] = "Normal speed may delay music cues.",
+    [SET_FF_MUSIC] = "Music behavior in fast forward. Accurate mode can stutter.",
     [SET_FF_SOUND] = "Music only mutes sound effects.",
     [SET_SKIP_LOGOS] = "Starts at the intro movie, without the logos.",
     [SET_SKIP_MOVIE] = "Starts at the title screen, without the movie.",
+    [SET_RESUME] = "Saves on quit, after in-game saves and every minute of play. Offered at the next start.",
+    [SET_FULL_ANALOG] = "Experimental: analog control of field movement.",
     [SET_PAD_SIZE] = "How big the touch buttons are.",
     [SET_PAD_OPACITY] = "How solid the touch buttons are drawn.",
     [SET_PAD_SAVE] = "A touch button that saves a state, as F5.",
@@ -137,6 +155,7 @@ static SDL_AtomicInt open_now; /* place != SS_MENU_NONE, for the game thread */
 static int f1_pressed; /* F1 since the last input */
 static int top;           /* the first row shown (rows: the shown settings, in order) */
 static int cheats_page, steam_page, settings_cursor, settings_top; /* the Cheats and Connect Steam version pages, and the settings' row and top to go back to */
+static int gameshare_page; /* the GameShare options page, opened from its row on the settings page */
 static int confirm, yes;  /* the question open (CONFIRM_*); Yes is chosen */
 static int quit_asked;    /* A on Quit to title asked to confirm: A again quits, anything else keeps playing */
 static Uint64 dump_since; /* when the graphics or audio dump started */
@@ -151,6 +170,14 @@ static Uint64 repeat_at, resume_until;
 /* The rows of the page shown: the cheats on the Cheats page, the Steam version's on its page, else the settings and
  * the actions after them. */
 static int row_shown(int i) {
+    if (i == ROW_GAMESHARE) return 0; /* inserted after Layout, not by the numeric loop */
+#ifdef __SWITCH2__
+    /* No Steam folder picker, no PC dumping tools on the console. */
+    if (i == ROW_DUMP || i == ROW_DUMP_AUDIO) return 0;
+    if (gameshare_page) return i == SET_SECOND || i == SET_GS_HOST_AUDIO || i == SET_GAMESHARE_AUDIO || i == SET_GS_DELAY;
+    /* Elsewhere the GameShare rows live on their own page. */
+    if (i == SET_SECOND || i == SET_GS_HOST_AUDIO || i == SET_GAMESHARE_AUDIO || i == SET_GS_DELAY) return 0;
+#endif
     if (cheats_page) return i >= SET_CHEATS && i < SET_COUNT;
     if (steam_page) return i == ROW_STEAM_PATH || (i >= SET_STEAMS && i < SET_CHEATS && display_setting_shown(i));
     return (i >= SET_COUNT && i != ROW_STEAM_PATH) || (i < SET_STEAMS && display_setting_shown(i));
@@ -163,7 +190,11 @@ static int page_rows(int *rows) {
     for (int i = 0; i < ROW_COUNT; i++) {
         if (i == ROW_STEAM || i == ROW_STEAM_PATH || !row_shown(i)) continue;
         rows[n++] = i;
-#if !defined(__APPLE__) && !defined(__ANDROID__) /* the Steam release is for Windows: no copy to connect on macOS or Android */
+#ifdef __SWITCH2__
+        /* No folder picker: show a read-only status row when the assets were found. */
+        if (!cheats_page && !steam_page && !gameshare_page && i == SET_LAYOUT) rows[n++] = ROW_GAMESHARE;
+        if (!cheats_page && !steam_page && se_available() && (i == SET_LANGUAGE || i == SET_LANGUAGE_JP)) rows[n++] = ROW_STEAM;
+#elif !defined(__APPLE__) && !defined(__ANDROID__)
         if (!cheats_page && !steam_page && (i == SET_LANGUAGE || i == SET_LANGUAGE_JP)) rows[n++] = ROW_STEAM;
 #endif
     }
@@ -315,7 +346,7 @@ static uint32_t input(uint32_t keys) {
     if (place == SS_MENU_NONE) {
         if ((f1 || ask) && (place = ss_menu_place()) == SS_MENU_NONE) place = PLACE_ANY;
         if (f1 || ask || ((pressed & KEY_SELECT) && (place = ss_menu_place()) != SS_MENU_NONE)) {
-            cursor = top = confirm = controls_page = cheevos_page = cheats_page = steam_page = quit_asked = reset_asked = 0;
+            cursor = top = confirm = controls_page = cheevos_page = cheats_page = steam_page = gameshare_page = quit_asked = reset_asked = 0;
             load_asked = ask && !f1, yes = 0;
             blocked = keys;
             int rows[ROW_COUNT];
@@ -337,7 +368,7 @@ static uint32_t input(uint32_t keys) {
         if (typing) typing_end();
         if (controls_capturing()) controls_capture_cancel();
         confirm = CONFIRM_NONE, released_wait = quit_asked = reset_asked = load_asked = 0;
-        act = KEY_B, controls_page = cheevos_page = cheats_page = steam_page = 0;
+        act = KEY_B, controls_page = cheevos_page = cheats_page = steam_page = gameshare_page = 0;
     }
     apply(act, keys, left, now);
     return 0;
@@ -347,6 +378,9 @@ static uint32_t input(uint32_t keys) {
  * asks whether to restart now. */
 static void set_value(int i, int v) {
     display_setting_set(i, v);
+#ifdef __SWITCH2__
+    if (i == SET_GS_DELAY) ns2_gameshare_delay_apply(GS_DELAY_MS(v)); /* live, for testing */
+#endif
     rt_menu_cursor_sound(); /* as the cursor moving: the option's value moves along */
     if ((i == SET_LANGUAGE || i == SET_LANGUAGE_JP) && display_language() != rt_language()) { /* a Steam language is
                                                                                                  * served at once (st_frame) */
@@ -400,8 +434,8 @@ static void apply(uint32_t act, uint32_t keys, int left, Uint64 now) {
         cheevos_input(act);
         return;
     }
-    if ((cheats_page || steam_page) && (act & (KEY_B | KEY_SELECT)) && !left) {
-        cheats_page = steam_page = 0, cursor = settings_cursor, top = settings_top;
+    if ((cheats_page || steam_page || gameshare_page) && (act & (KEY_B | KEY_SELECT)) && !left) {
+        cheats_page = steam_page = gameshare_page = 0, cursor = settings_cursor, top = settings_top;
         return;
     }
     if (load_asked) { /* the answer to "Load the quick save?": A loads, B keeps playing; both close the menu */
@@ -428,8 +462,12 @@ static void apply(uint32_t act, uint32_t keys, int left, Uint64 now) {
     if (dumping()) return; /* the progress covers the rows */
     if (act & KEY_UP) cursor_step(-1);
     if (act & KEY_DOWN) cursor_step(1);
-    if (cursor == ROW_STEAM) {
+    if (cursor == ROW_GAMESHARE) {
+        if (act & KEY_A) settings_cursor = cursor, settings_top = top, gameshare_page = 1, cursor = SET_SECOND, top = 0;
+    } else if (cursor == ROW_STEAM) {
+#ifndef __SWITCH2__
         if (act & KEY_A) settings_cursor = cursor, settings_top = top, steam_page = 1, cursor = ROW_STEAM_PATH, top = 0;
+#endif
     } else if (cursor == ROW_STEAM_PATH) {
         if ((act & KEY_A) && !se_available()) display_steam_pick();
     } else if (cursor == ROW_CONTROLS) {
@@ -444,16 +482,25 @@ static void apply(uint32_t act, uint32_t keys, int left, Uint64 now) {
         if (act & KEY_A) confirm = CONFIRM_DUMP_AUDIO, yes = 0;
     } else if (cursor == ROW_QUIT) {
         if (act & KEY_A) quit_asked = 1;
-    } else if (act & (KEY_LEFT | KEY_RIGHT)) {
-        int n = display_setting_count(cursor);
-        set_value(cursor, (display_setting_get(cursor) + ((act & KEY_RIGHT) ? 1 : n - 1)) % n);
+#ifdef __SWITCH2__
+    } else if (cursor == SET_SECOND) {
+        if (act & KEY_A) ns2_gameshare_toggle();
+    } else
+#endif
+    if (act & (KEY_LEFT | KEY_RIGHT)) {
+        int n = display_setting_count(cursor), v = display_setting_get(cursor);
+        v += (act & KEY_RIGHT) ? 1 : -1;
+        /* The delay stops at -100/+100 instead of jumping to the other end. */
+        if (cursor == SET_GS_DELAY) v = SDL_clamp(v, 0, n - 1);
+        else v = (v + n) % n;
+        set_value(cursor, v);
     }
 }
 
 /* Where the cursor is, on whichever page: when it moves, the game's cursor sound plays (rt_menu_cursor_sound), as it
  * does when Left/Right change a setting's value. */
 static int cursor_at(void) {
-    int page = controls_page ? 1 : cheevos_page ? 2 : cheats_page ? 3 : steam_page ? 4 : 0;
+    int page = controls_page ? 1 : cheevos_page ? 2 : cheats_page ? 3 : steam_page ? 4 : gameshare_page ? 5 : 0;
     int at = controls_page ? ctl_cursor * 2 + ctl_pad : cheevos_page ? ch_cursor : cursor;
     return place == SS_MENU_NONE ? -1 : confirm ? 0x40000 | yes : page << 16 | at;
 }
@@ -541,7 +588,12 @@ static void centered(uint32_t *s, const char *text, UiRect r, uint32_t color) {
 
 /* A row's label and value: a display setting's, or an action's (Controls, Cheats, Achievements, the dumps). */
 static const char *row_title(int i) {
+#ifdef __SWITCH2__
+    if (i == ROW_GAMESHARE) return ui_text("GameShare options");
+    if (i == ROW_STEAM) return ui_text("Steam version files");
+#else
     if (i == ROW_STEAM) return ui_text("Connect Steam version");
+#endif
     if (i == ROW_STEAM_PATH) return ui_text("Steam version path");
     if (i == ROW_CONTROLS) return ui_text("Controls");
     if (i == ROW_CHEATS) return ui_text("Cheats");
@@ -555,7 +607,13 @@ static const char *row_value(int i, int w) {
     static char buf[16];
     int done, total;
     float share;
+#ifdef __SWITCH2__
+    if (i == SET_SECOND) return ui_text(ns2_gameshare_active() ? "Stop" : "Start");
+    if (i == ROW_GAMESHARE) return ui_text("A: Go to options");
+    if (i == ROW_STEAM) return ui_text("Loaded");
+#else
     if (i == ROW_STEAM) return ui_text("A: Go to Config");
+#endif
     if (i == ROW_STEAM_PATH) return fit(ui_text(se_available() ? "Connected!" : "Press A to search folder"), w);
     if (i == ROW_CONTROLS) return ui_text("A: change");
     if (i == ROW_CHEATS) { /* On while any cheat is */
@@ -666,7 +724,10 @@ static const char *field_value(int row, int w) {
     if (typing != row) return fit(buf, w);
     buf[n] = '_', buf[n + 1] = 0;
     const char *v = buf; /* while typing, the end of the text stays in view */
-    while (*v && ui_text_width(v) > w) v++;
+    while (*v && ui_text_width(v) > w) { /* a whole UTF-8 letter at a time */
+        v++;
+        while ((*v & 0xC0) == 0x80) v++;
+    }
     return v;
 }
 
@@ -843,7 +904,8 @@ void sysmenu_draw(uint32_t *s) {
     } else if (cheevos_page) {
         draw_cheevos(s);
     } else {
-        const char *title = ui_text(cheats_page ? "Cheats" : steam_page ? "Connect Steam version" : "System Settings");
+        const char *title = ui_text(cheats_page ? "Cheats" : steam_page ? "Connect Steam version"
+                                  : gameshare_page ? "GameShare options" : "System Settings");
         ui_draw_text(s, title, (SCREEN_W - ui_text_width(title)) / 2, 8, UI_WHITE);
 
         int rows[ROW_COUNT], n = page_rows(rows), at = 0;
@@ -860,9 +922,13 @@ void sysmenu_draw(uint32_t *s) {
             ui_panel(s, vr, &UI_BUTTON);
             if (sel) ui_frame(s, vr, UI_TEAL);
             ui_draw_text(s, fit(row_title(i), lw - 12), lr.x + 6, ty, sel ? UI_WHITE : UI_GREY);
-            const char *v = row_value(i, vr.w - (i < SET_COUNT ? 24 : 12)); /* a setting's arrows beside it */
+            int arrows = i < SET_COUNT;
+#ifdef __SWITCH2__
+            if (i == SET_SECOND) arrows = 0; /* a Start/Stop button, not a value with Left/Right arrows */
+#endif
+            const char *v = row_value(i, vr.w - (arrows ? 24 : 12));
             ui_draw_text(s, v, vr.x + (vr.w - ui_text_width(v)) / 2, ty, sel ? UI_YELLOW : UI_WHITE);
-            if (sel && i < SET_COUNT) {
+            if (sel && arrows) {
                 ui_draw_text(s, "<", vr.x + 5, ty, UI_WHITE);
                 ui_draw_text(s, ">", vr.x + vr.w - 8, ty, UI_WHITE);
             }
@@ -913,7 +979,7 @@ void sysmenu_draw_select_button(uint32_t *s, int x1, int y1) {
 
 int sysmenu_page(void) {
     return controls_page ? SM_PAGE_CONTROLS : cheevos_page ? SM_PAGE_ACHIEVEMENTS : cheats_page ? SM_PAGE_CHEATS
-           : steam_page  ? SM_PAGE_STEAM
+           : steam_page  ? SM_PAGE_STEAM : gameshare_page ? SM_PAGE_GAMESHARE
                          : SM_PAGE_SETTINGS;
 }
 
@@ -935,7 +1001,7 @@ void sysmenu_go(int page) {
     confirm = CONFIRM_NONE, quit_asked = reset_asked = 0;
     if (sysmenu_page() != SM_PAGE_SETTINGS) press(KEY_B); /* back to the settings */
     static const int row_of[] = {[SM_PAGE_STEAM] = ROW_STEAM, [SM_PAGE_CHEATS] = ROW_CHEATS, [SM_PAGE_CONTROLS] = ROW_CONTROLS,
-                                 [SM_PAGE_ACHIEVEMENTS] = ROW_CHEEVOS};
+                                 [SM_PAGE_ACHIEVEMENTS] = ROW_CHEEVOS, [SM_PAGE_GAMESHARE] = ROW_GAMESHARE};
     if (page != SM_PAGE_SETTINGS) cursor = row_of[page], press(KEY_A);
 }
 
@@ -1043,6 +1109,9 @@ void sysmenu_press(int row, uint32_t keys) {
 void sysmenu_pick(int row, int value) {
     if (place == SS_MENU_NONE || controls_page || cheevos_page || row < 0 || row >= SET_COUNT) return;
     cursor = row;
+#ifdef __SWITCH2__
+    if (row == SET_SECOND) { ns2_gameshare_toggle(); return; }
+#endif
     set_value(row, value);
 }
 
@@ -1080,14 +1149,16 @@ int sysmenu_section_of(int row) {
     case SM_PAGE_CHEATS: return SM_SEC_CHEATS;
     case SM_PAGE_CONTROLS: return SM_SEC_CONTROLS;
     case SM_PAGE_ACHIEVEMENTS: return SM_SEC_ACHIEVEMENTS;
+    case SM_PAGE_GAMESHARE: return SM_SEC_GAMESHARE;
     }
     switch (row) {
-    case SET_WINDOW: case SET_LAYOUT: case SET_SECOND: case SET_ASPECT: case SET_ZOOM: case SET_ZOOM_UI: case SET_FILL:
+    case SET_WINDOW: case SET_LAYOUT: case SET_SECOND: case SET_GAMESHARE_AUDIO: case SET_ASPECT: case SET_ZOOM: case SET_ZOOM_UI: case SET_BATTLE_UI_MODE: case SET_TATE_GAP: case SET_FILL:
     case SET_MINIMAP: case SET_MINIMAP_SIZE: case SET_MINIMAP_BG: return SM_SEC_SCREENS;
     case SET_RESOLUTION: case SET_FRAMERATE: case SET_VSYNC: case SET_FRAMESKIP: case SET_FILTER: case SET_SHADER:
     case SET_COLOR: case SET_FONT_BIG: case SET_FONT_SMALL: return SM_SEC_PICTURE;
     case SET_MODS: case SET_FF_MUSIC: case SET_FF_SOUND: return SM_SEC_SOUND;
     case SET_PAD_SIZE: case SET_PAD_OPACITY: case SET_PAD_SAVE: case SET_PAD_LOAD: case SET_PAD_MENU: case SET_PAD_FF: return SM_SEC_PAD;
+    case ROW_GAMESHARE: return SM_SEC_GAMESHARE;
     case ROW_STEAM: return SM_SEC_STEAM;
     case ROW_CHEATS: return SM_SEC_CHEATS;
     case ROW_CONTROLS: return SM_SEC_CONTROLS;
@@ -1099,7 +1170,7 @@ int sysmenu_section_of(int row) {
 
 const char *sysmenu_section_title(int sec) {
     static const char *const titles[SM_SEC_COUNT] = {"Game", "Screens", "Picture", "Sound", "Touch pad", "Steam version",
-                                                     "Cheats", "Controls", "Achievements", "Tools"};
+                                                     "Cheats", "Controls", "Achievements", "Tools", "GameShare options"};
     return sec >= 0 && sec < SM_SEC_COUNT ? ui_text(titles[sec]) : "";
 }
 

@@ -29,6 +29,9 @@ int resume_write_sav_id(const char *sav_id_path, const char *sav_path) {
     sav_id(sav_path, id, sizeof id);
     snprintf(tmp, sizeof tmp, "%s.tmp", sav_id_path);
     if (!SDL_SaveFile(tmp, id, strlen(id))) return 0;
+    if (SDL_RenamePath(tmp, sav_id_path)) return 1; /* bool: true on success */
+    /* Some filesystems refuse to overwrite: remove then retry. */
+    SDL_RemovePath(sav_id_path);
     if (SDL_RenamePath(tmp, sav_id_path)) return 1;
     SDL_RemovePath(tmp);
     return 0;

@@ -360,12 +360,31 @@ static int pick_rom(void) {
     }
 }
 
+/* Pick any .nds in rom/ when the standard CT.nds is not there. Saves and save
+ * states are derived from the loaded path, so they stay beside that ROM. */
+typedef struct { char *out; size_t n; } RomScan;
+
+static SDL_EnumerationResult SDLCALL scan_nds(void *user, const char *dir, const char *name) {
+    RomScan *s = user;
+    if (s->out[0]) return SDL_ENUM_SUCCESS;
+    const char *dot = SDL_strrchr(name, '.');
+    if (!dot || SDL_strcasecmp(dot, ".nds")) return SDL_ENUM_CONTINUE;
+    snprintf(s->out, s->n, "%s%s", dir, name);
+    return SDL_ENUM_SUCCESS;
+}
+
 /* Loads the ROM (and in a release makes sure it is the right one, kept as rom/CT.nds); 0 if the player quit. */
 static int load_rom(const char *rom_arg, int release) {
     char rom[1024];
     data_path(rom, sizeof rom, DEFAULT_ROM);
     if (rom_arg) snprintf(rom, sizeof rom, "%s", rom_arg);
     int ok = rt_load_rom(rom) || (!rom_arg && rt_load_rom(DEFAULT_ROM));
+    if (!ok && !rom_arg) {
+        char dir[1024], found[1024] = "";
+        data_path(dir, sizeof dir, "rom");
+        RomScan scan = {found, sizeof found};
+        if (SDL_EnumerateDirectory(dir, scan_nds, &scan) && found[0]) ok = rt_load_rom(found);
+    }
     if (!release) {
         if (!ok) {
             char msg[1200];

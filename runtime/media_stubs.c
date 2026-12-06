@@ -11,6 +11,10 @@ int movie_draw(SDL_Renderer *ren) {
     (void)ren;
     return 0;
 }
+int movie_draw_rotated(SDL_Renderer *ren, const SDL_FRect *foot) {
+    (void)ren, (void)foot;
+    return 0;
+}
 /* The game's movie players (overrides.txt): the originals, marked as playing (movie_running). */
 static SDL_AtomicInt game_playing;
 int movie_running(void) { return SDL_GetAtomicInt(&game_playing); }

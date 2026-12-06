@@ -276,7 +276,8 @@ void rt_threads_log(void) {
         for (uint32_t k = c->ret_depth; k > 0 && c->ret_depth - k < 10 && n < (int)sizeof buf - 12; k--) {
             n += snprintf(buf + n, sizeof buf - (size_t)n, " %08x", c->ret_stack[k - 1]);
         }
-        rt_log("thread %d%s ctx %08x cpsr %08x:%s", i, t == cur ? " (running)" : "", t->ctx, rt_get_cpsr(c),
+        rt_log("thread %d%s pc %08x poll %08x ctx %08x cpsr %08x:%s", i,
+           t == cur ? " (running)" : "", c->r[15], c->poll_pc, t->ctx, rt_get_cpsr(c),
                n ? buf : " -");
     }
 }

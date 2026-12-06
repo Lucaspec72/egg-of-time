@@ -8,6 +8,33 @@
 #include "rt.h"
 
 const RtGame *rt_game;
+static SDL_SharedObject *game_lib; /* held so it can be unloaded on quit */
+
+/* A small in-memory trace of the last game-code transitions. Dumped by the
+ * startup watchdog; avoids logging every dispatch to SD during normal play. */
+#ifdef __SWITCH2__
+#define NX2_TRACE_N 128u
+static uint32_t nx2_trace_buf[NX2_TRACE_N];
+static unsigned nx2_trace_head;
+void nx2_trace(uint32_t addr, unsigned kind) {
+    nx2_trace_buf[nx2_trace_head] = (addr & ~3u) | (kind & 3u);
+    nx2_trace_head = (nx2_trace_head + 1) % NX2_TRACE_N;
+}
+void nx2_trace_name(const char *name) {
+    uint32_t h = 2166136261u;
+    if (name) while (*name) { h ^= (unsigned char)*name++; h *= 16777619u; }
+    nx2_trace(h, 6);
+}
+void nx2_trace_dump(void) {
+    rt_log("nx2 trace: last %u transitions (kind 1=call_addr 2=jump 3=wrapped 4=dispatch 5=halt 6=direct-call-hash)", NX2_TRACE_N);
+    for (unsigned i = 0; i < NX2_TRACE_N; i++) {
+        unsigned idx = (nx2_trace_head + i) % NX2_TRACE_N;
+        if (!nx2_trace_buf[idx]) continue;
+        rt_log("  %03u %08x k=%u", i, nx2_trace_buf[idx] & ~3u, nx2_trace_buf[idx] & 3u);
+    }
+}
+#endif
+
 
 #ifdef __ANDROID__
 /* The phone builds the library with TinyCC, and Android's loader refuses it (elf_load.h): ours loads it, with the
@@ -50,11 +77,23 @@ int rt_game_load(const char *path, const char **error) {
         return 0;
     }
 #undef UNLOAD
-    rt_game = g; /* stays loaded */
+    rt_game = g;
+    game_lib = lib; /* keep the handle: an in-session relaunch must not leak the JIT region */
     return 1;
 }
 
+void rt_game_unload(void) {
+    if (!game_lib) return;
+    SDL_SharedObject *lib = game_lib;
+    game_lib = NULL;
+    rt_game = NULL;
+    SDL_UnloadObject(lib);
+}
+
 void rt_call_wrapped(CPU *cpu, const char *module, uint32_t addr) {
+#ifdef __SWITCH2__
+    nx2_trace(addr, 3);
+#endif
     for (unsigned i = 0; i < rt_game->wrapped_count; i++) {
         const RtWrapped *w = &rt_game->wrapped[i];
         if (w->addr == addr && !strcmp(w->module, module)) {
@@ -162,6 +201,9 @@ static __attribute__((noinline)) void call_unwindable_here(CPU *cpu, uint32_t ta
 }
 
 void rt_call_addr(CPU *cpu, uint32_t target) {
+#ifdef __SWITCH2__
+    nx2_trace(target, 1);
+#endif
     /* Hand-written code (whole modules) may return several frames up at once, as far as its caller: the Mobiclip
      * decoder's bit reader returns with `mov pc, r6`, a jump within the module that leaves its C frame, and the
      * decoder's last return then skips those frames. The call into that code needs an unwind point too (the
@@ -170,10 +212,15 @@ void rt_call_addr(CPU *cpu, uint32_t target) {
         call_unwindable_here(cpu, target);
         return;
     }
-    if (!rt_dispatch(cpu, target)) rt_fatal(cpu, "call to unknown code address 0x%08x", target);
+    nx2_trace(target, 4);
+    int dispatched = rt_dispatch(cpu, target);
+    if (!dispatched) rt_fatal(cpu, "call to unknown code address 0x%08x", target);
 }
 
 void rt_jump(CPU *cpu, uint32_t target) {
+#ifdef __SWITCH2__
+    nx2_trace(target, 2);
+#endif
     if (cpu->ret_depth && ((target ^ cpu->ret_stack[cpu->ret_depth - 1]) & ~1u) == 0) {
         return; /* e.g. `pop {r3}; bx r3`: a return to the caller */
     }

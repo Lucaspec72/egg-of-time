@@ -1,0 +1,46 @@
+{
+	"sources" : 
+	[
+		{
+			"file" : "/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/CMakeFiles/rcheevos-populate"
+		},
+		{
+			"file" : "/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/CMakeFiles/rcheevos-populate.rule"
+		},
+		{
+			"file" : "/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/CMakeFiles/rcheevos-populate-complete.rule"
+		},
+		{
+			"file" : "/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/rcheevos-populate-prefix/src/rcheevos-populate-stamp/rcheevos-populate-build.rule"
+		},
+		{
+			"file" : "/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/rcheevos-populate-prefix/src/rcheevos-populate-stamp/rcheevos-populate-configure.rule"
+		},
+		{
+			"file" : "/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/rcheevos-populate-prefix/src/rcheevos-populate-stamp/rcheevos-populate-download.rule"
+		},
+		{
+			"file" : "/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/rcheevos-populate-prefix/src/rcheevos-populate-stamp/rcheevos-populate-install.rule"
+		},
+		{
+			"file" : "/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/rcheevos-populate-prefix/src/rcheevos-populate-stamp/rcheevos-populate-mkdir.rule"
+		},
+		{
+			"file" : "/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/rcheevos-populate-prefix/src/rcheevos-populate-stamp/rcheevos-populate-patch.rule"
+		},
+		{
+			"file" : "/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/rcheevos-populate-prefix/src/rcheevos-populate-stamp/rcheevos-populate-test.rule"
+		},
+		{
+			"file" : "/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/rcheevos-populate-prefix/src/rcheevos-populate-stamp/rcheevos-populate-update.rule"
+		}
+	],
+	"target" : 
+	{
+		"labels" : 
+		[
+			"rcheevos-populate"
+		],
+		"name" : "rcheevos-populate"
+	}
+}

@@ -17,7 +17,7 @@
 #else
 #define RT_API
 #endif
-#define RT_API_VERSION 2
+#define RT_API_VERSION 3
 
 enum { RT_RET_STACK = 1024, RT_IRQ_NEST = 4 };
 
@@ -245,7 +245,11 @@ static inline void rt_ret_push(CPU *cpu, uint32_t ret) {
 }
 static inline void rt_ret_pop(CPU *cpu) { cpu->ret_depth--; }
 
+#if defined(EGG_NX2_TRACE_ONLY)
+#define RT_CALL(fn, ret) do { R[14] = (ret); rt_ret_push(cpu, (ret)); nx2_trace_name(#fn); fn(cpu); rt_ret_pop(cpu); } while (0)
+#else
 #define RT_CALL(fn, ret) do { R[14] = (ret); rt_ret_push(cpu, (ret)); fn(cpu); rt_ret_pop(cpu); } while (0)
+#endif
 /* Call through an address (register calls, ambiguous overlay targets). */
 RT_API void rt_call_addr(CPU *cpu, uint32_t target);
 #define RT_CALL_ADDR(target, ret) do { uint32_t t_ = (target); R[14] = (ret); rt_ret_push(cpu, (ret)); \

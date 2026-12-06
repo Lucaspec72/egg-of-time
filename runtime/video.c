@@ -272,6 +272,7 @@ static int present_hd_on;
  * the renderer's parts, logged every 60 frames. Read at video_reset. */
 static int render_check, render_profile;
 static int engines_apart; /* the engines draw this frame's lines at once (video_render_line) */
+static int skip_frame, skip_run; /* this frame is skipped; frames skipped in a row */
 enum { PROF_BG, PROF_OBJS, PROF_MIX, PROF_LINE_A, PROF_LINE_B, PROF_FRAME_START, PROF_COUNT };
 static uint64_t prof_by[2][PROF_COUNT]; /* by thread: the game's, the side thread's (strips_side) */
 static _Thread_local int prof_lane;
@@ -347,6 +348,10 @@ static void reload_ref(Engine *e, int i) {
 }
 
 void video_reset(void) {
+    /* These are set during play; a relaunch can leave them stale, sending
+     * boot into the "engines apart" side-thread path before it exists. */
+    engines_apart = 0;
+    skip_frame = skip_run = 0;
     strips_init();
     for (int i = 0; i < 2; i++) {
         Engine *e = &engines[i];
@@ -362,6 +367,11 @@ void video_reset(void) {
         e->bg_ext = i ? bbg_ext : abg_ext;
         e->obj_ext = i ? &bobj_ext : &aobj_ext;
     }
+    /* A relaunch inside one HBmenu session can leave a stale side thread:
+     * strips_side_wait() would then spin forever at frame 1. Probe it now and
+     * fall back to drawing both engines on the game thread if it is dead. */
+    if (!strips_side_probe(5u * SDL_NS_PER_MS))
+        rt_log("video: side render thread not responsive; drawing both engines inline");
     if (!present_lock) present_lock = SDL_CreateMutex();
     render_check = SDL_getenv("EGG_RENDER_CHECK") != NULL, render_profile = SDL_getenv("EGG_RENDER_PROFILE") != NULL;
     video_vramcnt_written();
@@ -4130,7 +4140,6 @@ static int own_rows(const Engine *e, int line) {
  * game ran slower than the clock, its time dropped), up to SKIP_RUN in a row; a fixed count, n of every n + 1. */
 enum { SKIP_LAG = 96, SKIP_RUN = 3 };
 static SDL_AtomicInt frameskip_mode;
-static int skip_frame, skip_run; /* this frame is skipped; frames skipped in a row */
 
 void video_set_frameskip(int mode) { SDL_SetAtomicInt(&frameskip_mode, mode); }
 

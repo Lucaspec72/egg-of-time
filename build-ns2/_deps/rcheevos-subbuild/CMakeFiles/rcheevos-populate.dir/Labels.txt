@@ -1,0 +1,14 @@
+# Target labels
+ rcheevos-populate
+# Source files and their labels
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/CMakeFiles/rcheevos-populate
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/CMakeFiles/rcheevos-populate.rule
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/CMakeFiles/rcheevos-populate-complete.rule
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/rcheevos-populate-prefix/src/rcheevos-populate-stamp/rcheevos-populate-build.rule
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/rcheevos-populate-prefix/src/rcheevos-populate-stamp/rcheevos-populate-configure.rule
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/rcheevos-populate-prefix/src/rcheevos-populate-stamp/rcheevos-populate-download.rule
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/rcheevos-populate-prefix/src/rcheevos-populate-stamp/rcheevos-populate-install.rule
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/rcheevos-populate-prefix/src/rcheevos-populate-stamp/rcheevos-populate-mkdir.rule
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/rcheevos-populate-prefix/src/rcheevos-populate-stamp/rcheevos-populate-patch.rule
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/rcheevos-populate-prefix/src/rcheevos-populate-stamp/rcheevos-populate-test.rule
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/rcheevos-populate-prefix/src/rcheevos-populate-stamp/rcheevos-populate-update.rule

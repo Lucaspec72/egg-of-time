@@ -521,6 +521,13 @@ void tmenu_finger(int down, int x, float y, uint64_t ms) {
         T.ignore = down, T.pressed = 0;
         return;
     }
+    if (sysmenu_typing()) {
+        /* The system's on-screen keyboard owns every touch while it is up.
+         * SDL still reports those taps as mouse/touch here; letting the menu
+         * act on one ended typing and moved the cursor to the next row. */
+        T.pressed = 0;
+        return;
+    }
     if (T.ignore) { /* the press that opened the menu */
         if (!down) T.ignore = 0;
         return;

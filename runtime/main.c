@@ -18,14 +18,23 @@
 #include "controls.h"
 #include "android_files.h"
 #include "display.h"
+#ifdef __SWITCH2__
+#include "ns2_gameshare.h"
+#include "ns2_savflush.h"
+#include "ns2_analog.h"
+#endif
 #include "game_build.h"
 #include "movie.h"
 #include "local_achievements.h"
+#ifdef __SWITCH2__
+#include "ns2_audiolog.h" /* dump anomaly-only audio events once at exit */
+#endif
 #include "gfx_mod.h"
 #include "resume.h"
 #include "rt.h"
 #include "single_screen.h"
 #include "sound.h"
+#include "strips.h"
 #include "steam_music.h"
 #include "steam_presence.h"
 #include "steam_text.h"
@@ -37,6 +46,10 @@
 #include "second_display.h"
 
 static SDL_AtomicInt game_finished;
+/* Relaunching an NRO can reuse a process image without clearing statics. Reset
+ * these per-session flags explicitly, or a stale "finished"/"fired" silently
+ * skips the host loop or the startup watchdog. */
+static int logged_first_frame;
 
 void rt_log(const char *fmt, ...) {
     va_list ap;
@@ -129,8 +142,8 @@ const char *rt_data_dir(void) {
     return data_dir;
 }
 
-/* The log also goes to eggoftime.log in the data folder, new each start: a program started from a desktop or
- * file manager has no terminal to show stderr. */
+/* The log also goes to eggoftime.log in the data folder (appended across starts): a program started from a
+ * desktop or file manager has no terminal to show stderr. */
 static FILE *log_file;
 static SDL_LogOutputFunction default_log_output;
 static void *default_log_userdata;
@@ -148,13 +161,36 @@ static void SDLCALL log_output(void *userdata, int category, SDL_LogPriority pri
     fflush(log_file);
 }
 
+#ifdef __SWITCH2__
+static void nx2_log_file(const char *tag, const char *path) {
+    FILE *f = fopen(path, "rb");
+    rt_log("nx2 file %-8s %s: %s", tag, path, f ? "present" : "MISSING");
+    if (f) fclose(f);
+}
+#endif
+
 static void open_log(void) {
     char path[1100];
+#ifdef __SWITCH2__
+    snprintf(path, sizeof path, "%slogs/eggoftime.log", rt_data_dir());
+#else
     snprintf(path, sizeof path, "%seggoftime.log", rt_data_dir());
-    log_file = fopen(path, "w");
+#endif
+    /* Append: a crash on one start must not erase the previous start's log. */
+    log_file = fopen(path, "a");
     if (log_file) {
         if (!default_log_output) SDL_GetLogOutputFunction(&default_log_output, &default_log_userdata);
         SDL_SetLogOutputFunction(log_output, NULL);
+#ifdef __SWITCH2__
+        rt_log("--- session opened at %llu ms, build %s ---",
+               (unsigned long long)SDL_GetTicks(),
+#ifdef NS2_BUILD_STAMP
+               NS2_BUILD_STAMP
+#else
+               "unknown"
+#endif
+        );
+#endif
     } else {
         rt_log("cannot write %s", path);
     }
@@ -418,7 +454,7 @@ static void save_shot(const char *dir, int n) {
 static bool SDLCALL app_events(void *data, SDL_Event *e) {
     (void)data;
     if (e->type == SDL_EVENT_WILL_ENTER_BACKGROUND && !SDL_GetAtomicInt(&game_finished)) {
-        resume_on_leave();
+        if (display_setting_get(SET_RESUME)) resume_on_leave();
         rt_hold_game(1);
         rt_log("background: game held");
     } else if (e->type == SDL_EVENT_DID_ENTER_FOREGROUND) {
@@ -441,6 +477,8 @@ static SDL_Gamepad *first_gamepad(void) {
 
 int main(int argc, char **argv) {
     open_log();
+    SDL_SetAtomicInt(&game_finished, 0);
+    logged_first_frame = 0;
 #ifdef __ANDROID__
     /* Landscape, either way up (the manifest's sensorLandscape): SDL otherwise lets a resizable window turn to
      * portrait. Portrait comes as a layout of its own (later). */
@@ -468,7 +506,25 @@ int main(int argc, char **argv) {
     spu_open_output();
     /* A resume state: ask the player first (not when a test loads its own state) */
     resume_init();
-    if (!getenv("EGG_LOAD_STATE") && !resume_offer(auto_keys)) return 1;
+#ifdef __SWITCH2__
+    rt_log("nx2 config: layout=%d filter=%d fps=%d vsync=%d mods=%d rom=%s save=%s",
+           display_setting_get(SET_LAYOUT), display_setting_get(SET_FILTER),
+           display_setting_get(SET_FRAMERATE), display_setting_get(SET_VSYNC),
+           display_setting_get(SET_MODS), rt_rom.path, rt_rom.save_path);
+    nx2_log_file("rom", rt_rom.path);
+    nx2_log_file("save", rt_rom.save_path);
+    nx2_log_file("state", rt_rom.state_path);
+    char path[1100];
+    snprintf(path, sizeof path, "%ssteam/resources.bin", data_dir);
+    nx2_log_file("steam", path);
+#endif
+    /* Only ask about an existing resume point when the feature is enabled.
+     * Disabled means go straight to the game, not quit. */
+    if (!getenv("EGG_LOAD_STATE") && display_setting_get(SET_RESUME) &&
+        !resume_offer(auto_keys)) return 1;
+#ifdef __SWITCH2__
+    rt_log("nx2: resume offer done at %u ms, starting game thread", (unsigned)SDL_GetTicks());
+#endif
 
     /* Deep C call chains (recompiled calls + tail calls) need a large host stack. */
     SDL_PropertiesID props = SDL_CreateProperties();
@@ -482,6 +538,9 @@ int main(int argc, char **argv) {
         return 1;
     }
     SDL_DetachThread(t);
+#ifdef __SWITCH2__
+    rt_log("nx2: game thread created at %u ms", (unsigned)SDL_GetTicks());
+#endif
     SDL_AddEventWatch(app_events, NULL);
 
     /* EGG_DUMP_RAM=<file>: write main RAM to <file>.<n> at the times (ms) listed in EGG_DUMP_AT
@@ -510,6 +569,7 @@ int main(int argc, char **argv) {
     uint64_t shown_serial = 0, shown_t = 0, game_period = SDL_NS_PER_SECOND / 60;
     Glide glide_x = {0}, glide_y = {0};
     int running = 1;
+    int bg_typing_stop = 0; /* resume from HOME: end typing once the event loop is clear */
     uint64_t next_present = SDL_GetTicksNS();
     Beat frame_beat = {0}, present_beat = {0};
     uint64_t present_period = SDL_NS_PER_SECOND / 60, presented_t = 0;
@@ -568,6 +628,12 @@ int main(int argc, char **argv) {
                 continue;
             }
             else if (sysmenu_text_event(&e)) continue; /* System Settings > RetroAchievements: typing */
+            else if (e.type == SDL_EVENT_WILL_ENTER_BACKGROUND && sysmenu_typing()) {
+                /* Switch reports this on resume from the HOME menu. Leaving the
+                 * software keyboard alive across a suspend can wedge the app;
+                 * close the field as soon as we get control back. */
+                bg_typing_stop = 1;
+            }
             else if (e.type == SDL_EVENT_MOUSE_MOTION || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
                      e.type == SDL_EVENT_MOUSE_WHEEL) {
                 if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT) {
@@ -608,6 +674,10 @@ int main(int argc, char **argv) {
                 pad = first_gamepad(); /* another one still connected, if any */
             }
         }
+        if (bg_typing_stop) {
+            bg_typing_stop = 0;
+            if (sysmenu_typing()) sysmenu_stop_typing();
+        }
         uint32_t autok = auto_keys(SDL_GetTicks());
         uint32_t pad_act = vpad_actions(); /* the virtual pad's extra buttons: as F5, F7, F1, fast forward */
         if (pad_act & ~pad_prev & VPAD_SAVE) rt_state_request = RT_STATE_SAVE;
@@ -635,7 +705,7 @@ int main(int argc, char **argv) {
         }
         cheevos_poll();
         la_poll();
-        resume_tick();
+        if (display_setting_get(SET_RESUME)) resume_tick();
         /* Pressed, not held, and not in the menu, where a key can be typed or being assigned. F5 and F7 stay above. */
         int save_now = controls_held(pad, CTL_SAVE_STATE), load_now = controls_held(pad, CTL_LOAD_STATE);
         if (!sysmenu_is_open()) {
@@ -679,7 +749,12 @@ int main(int argc, char **argv) {
 #ifdef __ANDROID__
         static int back_trapped = -1; /* the phone's Back reaches the menu (tmenu_back) while it is open */
         if (back_trapped != menu_touch) SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, menu_touch ? "1" : "0"), back_trapped = menu_touch;
-        static int keyboard_was; /* the phone's Back hides the keyboard itself, unseen here: the typing ends with it */
+#endif
+#if defined(__ANDROID__) || defined(__SWITCH2__)
+        /* The software keyboard can hide itself without sending the Return key
+           the menu waits for: end typing when it disappears, else its overlay
+           stays on screen. */
+        static int keyboard_was;
         int keyboard = display_screen_keyboard_shown();
         if (keyboard_was && !keyboard && sysmenu_typing()) sysmenu_stop_typing();
         keyboard_was = keyboard;
@@ -826,6 +901,17 @@ int main(int argc, char **argv) {
         if (gl_touch(&list_tx, &list_ty)) list_until = now_ms + LIST_PULSE_MS; /* an item picked: its touch */
         if (now_ms < list_until) touching = 1, tx_ = list_tx, ty_ = list_ty;
         if (in_movie && SDL_GetTicks() < skip_touch_until) touching = 1, tx_ = SCREEN_W / 2, ty_ = SCREEN_H / 2;
+#ifdef __SWITCH2__
+        {
+            float gx, gy;
+            /* Never let a guest tap steal a touch already claimed by the
+             * host's menus/battle UI: touching is set by those above. */
+            if (!touching && ns2_gameshare_guest_touch(&gx, &gy)) {
+                touching = 1;
+                tx_ = gx, ty_ = gy;
+            }
+        }
+#endif
         if (touching) {
             rt_touch_x = tx_;
             rt_touch_y = ty_;
@@ -839,6 +925,20 @@ int main(int argc, char **argv) {
         if ((down || auto_on) && ss_battle_results() && !sysmenu_is_open()) bui_keys |= KEY_A; /* a won battle's results:
                                                                                                  * a tap hurries them */
         uint32_t in_keys = controls_read(pad) | (autok & ~AUTO_HOST) | (tap_select ? KEY_SELECT : 0) | tap_keys | vpad_keys() | bui_keys;
+#ifdef __SWITCH2__
+        {
+            int16_t gx = 0, gy = 0;
+            uint32_t gk = ns2_gameshare_guest_keys(); /* GameShare guest can drive the game too */
+            ns2_gameshare_guest_stick(&gx, &gy);
+            in_keys |= gk;
+            /* Opposite directions from the two controllers cancel, in menus too. */
+            if ((in_keys & (KEY_LEFT | KEY_RIGHT)) == (KEY_LEFT | KEY_RIGHT)) in_keys &= ~(KEY_LEFT | KEY_RIGHT);
+            if ((in_keys & (KEY_UP | KEY_DOWN)) == (KEY_UP | KEY_DOWN)) in_keys &= ~(KEY_UP | KEY_DOWN);
+#if NS2_ANALOG
+            in_keys = ns2_analog_keys(in_keys, pad, gx, gy, gk);
+#endif
+        }
+#endif
         static uint32_t menu_keys_prev;
         static int was_capturing; /* a key bound in Controls (this frame's or the last's) is not a section step */
         int capturing = controls_capturing();
@@ -848,7 +948,10 @@ int main(int argc, char **argv) {
         rt_keys = sysmenu_input(in_keys);
         /* Fast forward (2x) while its key or button is held (default: Left Shift, the right trigger). */
         int ff = controls_held(pad, CTL_FAST_FORWARD) || (autok & AUTO_FF) || (pad_act & VPAD_FF);
-        rt_set_speed(ff ? 2 : 1);
+        /* Only the game's save-check scene runs fast: it burns a fixed
+         * 240-1200 frames. The title/menu and gameplay stay at 1x/2x so
+         * player input keeps working. */
+        rt_set_speed(nx2_front_end_active ? 8 : (ff ? 2 : 1));
 
         int cam_dx, cam_dy, cam_cut;
         uint64_t frame_t, serial = video_frame_serial(&cam_dx, &cam_dy, &cam_cut, &frame_t);
@@ -887,6 +990,59 @@ int main(int argc, char **argv) {
             sysmenu_draw(main_px);
             memcpy(top_px, main_px, sizeof top_px); /* layouts other than top-only show it too */
             new_frame = 1;
+        }
+#ifdef __SWITCH2__
+        if (!logged_first_frame) {
+            logged_first_frame = 1;
+            if (nx2_save_recovered_from_backup) {
+                display_message("Save data was restored from backup.", 6000);
+                nx2_save_recovered_from_backup = 0;
+            }
+        }
+#endif
+#ifdef __SWITCH2__
+        /* The game's Extras menu has no single-screen composition: show both
+         * screens side by side with the bottom one on the LEFT while it is
+         * open, then restore the player's layout and screen order. Neither
+         * change is written to eggoftime.ini. */
+        {
+            static int extras_applied, extras_layout, extras_swap;
+            /* GameShare owns the layout while active: freeze the Extras state
+             * here, and let stop_session() restore the saved layout. On a
+             * guest disconnect the next frame resumes from the same state. */
+            if (ns2_gameshare_active()) goto extras_done;
+            /* Only make room for the Extras menu when the player's layout is
+             * a single screen; stacked/side/Tate already show both screens.
+             * Once applied, keep the override until Extras closes (the temp
+             * layout is side-by-side, so re-checking it would undo it). */
+            int extras = ss_extras_active() && (extras_applied || display_main_only());
+            if (extras != extras_applied) {
+                extras_applied = extras;
+                if (extras) {
+                    extras_layout = display_setting_get(SET_LAYOUT);
+                    extras_swap = display_screens_swap();
+                    display_setting_set_temp(SET_LAYOUT, 2); /* LAYOUT_SIDE */
+                    display_screens_swap_temp(1);             /* bottom screen left */
+                } else {
+                    display_setting_set_temp(SET_LAYOUT, extras_layout);
+                    display_screens_swap_temp(extras_swap);
+                }
+            }
+        extras_done:;
+        }
+#endif
+        /* Boot save check: its message is drawn on the DS bottom screen, so
+         * show that screen in the top-only layout until the scene ends. */
+        {
+            static int savechk_applied, savechk_swap;
+            int savechk = nx2_front_end_active && display_main_only();
+            if (savechk != savechk_applied) {
+                savechk_applied = savechk;
+                if (savechk) {
+                    savechk_swap = display_screens_swap();
+                    display_screens_swap_temp(1);
+                } else display_screens_swap_temp(savechk_swap);
+            }
         }
         display_frame(screens, party_on ? party_px : NULL, still_on ? still_px : NULL, ui_on ? ui_px : NULL, main_w, main_h, new_frame, lag_x, lag_y,
                       hd.on && !sysmenu_is_open() ? &hd : NULL);
@@ -959,8 +1115,31 @@ int main(int argc, char **argv) {
     }
     /* SDL_Quit frees what the game thread uses (the audio stream, ...): stop it first. If it does not stop
      * (code that never polls), the end of the process cleans up instead. */
-    if (!SDL_GetAtomicInt(&game_finished)) resume_on_leave(); /* where the player was, for the next start */
+    /* Drain the .sav BEFORE the resume point is written: it records the id of
+     * the image on disk, and exiting with a write still in flight is exactly
+     * how a save ends up only in .tmp. */
+    if (!ns2_sav_flush_wait(5000)) rt_log("nx2: sav writer did not finish before exit");
+    if (!SDL_GetAtomicInt(&game_finished) && display_setting_get(SET_RESUME))
+        resume_on_leave(); /* where the player was, for the next start */
     rt_state_wait_written(3000); /* a save state being written is finished first */
-    if (SDL_GetAtomicInt(&game_finished) || rt_stop_game(1000)) SDL_Quit();
+    /* HBmenu can reuse this process image: ALWAYS stop and join our threads,
+     * even if the game thread ignored the stop request. A leftover detached
+     * worker wakes up in the next launch, before any log, and crashes it. */
+    int game_stopped = SDL_GetAtomicInt(&game_finished) || rt_stop_game(1000);
+    if (!game_stopped) rt_log("nx2: game thread did not stop; cleaning up anyway");
+    steam_music_shutdown(); /* no stale unpack worker for a relaunch in the same process */
+    sched_shutdown();
+    display_hd_shutdown(); /* the up-to-6 detached HD-mod workers */
+    cheevos_shutdown(); /* joins its HTTP threads, then curl/socket teardown */
+    ns2_sav_flush_stop();
+    rt_state_shutdown();
+    strips_shutdown();
+#ifdef __SWITCH2__
+    ns2_audio_log_dump(); /* one file write at exit, only if anomalies occurred */
+#endif
+    SDL_Quit();
+    /* Only unload the game's JIT mapping once the game thread is really done. */
+    if (game_stopped) rt_game_unload();
+    rt_log("nx2: clean exit");
     return 0;
 }

@@ -56,6 +56,9 @@
 #include "android_files.h"
 #include "video.h"
 #include "vpad.h"
+#ifdef __SWITCH2__
+#include "ns2_gameshare.h"
+#endif
 
 #define WINDOW_SCALE 3
 #define SMOOTH_SCALE 4
@@ -63,17 +66,22 @@
 #define RES_MAX 11
 #define SCALE_MAX 8 /* HD art, at most (gfx_mod.c) */
 
-enum { LAYOUT_TOP, LAYOUT_STACKED, LAYOUT_SIDE, LAYOUT_PORTRAIT, LAYOUT_COUNT };
+enum { LAYOUT_TOP, LAYOUT_STACKED, LAYOUT_SIDE, LAYOUT_TATE, LAYOUT_PORTRAIT, LAYOUT_COUNT };
+/* Not the exact physical hinge gap (~90 lines/GBATEK). 72 px keeps the TATE
+ * frame 456 wide, which scales to the full 1920 width and ~1078 of 1080 rows
+ * with the default Sharp filter; a 96 px gap would cap the screens at 1024
+ * rows. With the Pixel filter, 480 (96 px) remains the exact 4x fit. */
+#define TATE_GAP_PX 72
 #ifdef __ANDROID__
 #define LAYOUT_CHOICES LAYOUT_COUNT
 #else
-#define LAYOUT_CHOICES LAYOUT_PORTRAIT /* Portrait turns a phone upright: Android's alone */
+#define LAYOUT_CHOICES LAYOUT_PORTRAIT /* Top, stacked, side and Tate off Android; Portrait is Android's alone */
 #endif
 enum { WINDOW_WINDOWED, WINDOW_BORDERLESS, WINDOW_FULLSCREEN };
 enum { FILTER_PIXEL, FILTER_SHARP, FILTER_SMOOTH, FILTER_LCD };
 enum { ASPECT_ORIGINAL, ASPECT_5_3, ASPECT_16_9 };
-static const char *const layout_names[LAYOUT_COUNT] = {"top", "stacked", "side", "portrait"};
-static const char *const layout_labels[LAYOUT_COUNT] = {"Top screen only", "Screens stacked", "Screens side by side", "Portrait"};
+static const char *const layout_names[LAYOUT_COUNT] = {"top", "stacked", "side", "tate", "portrait"};
+static const char *const layout_labels[LAYOUT_COUNT] = {"Top screen only", "Screens stacked", "Screens side by side", "Tate", "Portrait"};
 
 /* ---- settings ---- */
 
@@ -117,10 +125,26 @@ static const char *const language_names[] = {"english", "french"};
 static const char *const language_labels[] = {"English", "Fran\xC3\xA7" "ais"}; /* each in its own language */
 static const char *const language_jp_names[] = {"japanese", "english"};
 static const char *const language_jp_labels[] = {"\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E", "English"};
-static const char *const ff_music_names[] = {"fast", "normal"};
-static const char *const ff_music_labels[] = {"Sped up", "Normal speed"};
+static const char *const ff_music_names[] = {"normal", "smooth", "fast"};
+static const char *const ff_music_labels[] = {"Normal speed", "Smooth 2x", "Accurate 2x"};
 static const char *const ff_sound_names[] = {"all", "music"};
 static const char *const ff_sound_labels[] = {"All", "Music only"};
+static const char *const gs_audio_names[] = {"off", "sfx", "music", "both"};
+static const char *const gs_audio_labels[] = {"No Sound", "SFX only", "Music only", "Music & SFX"};
+static const char *const battle_ui_names[] = {"classic", "enhanced"};
+static const char *const battle_ui_labels[] = {"Classic", "Enhanced"};
+static const char *const bui_scale_names[] = {"100", "90", "80", "70"};
+static const char *const bui_scale_labels[] = {"100%", "90%", "80%", "70%"};
+/* Generated at startup so the step size can change without touching 41
+ * literals: the ini uses these names, the menu uses the +N ms label below. */
+static char gs_delay_text[GS_DELAY_STEPS][8];
+static const char *gs_delay_names[GS_DELAY_STEPS];
+static void init_gs_delay_names(void) {
+    for (int i = 0; i < GS_DELAY_STEPS; i++) {
+        snprintf(gs_delay_text[i], sizeof gs_delay_text[i], "%+d", GS_DELAY_MS(i));
+        gs_delay_names[i] = gs_delay_text[i];
+    }
+}
 static const char *const minimap_size_names[] = {"big", "medium", "small"};
 static const char *const minimap_size_labels[] = {"Big", "Medium", "Small"};
 static const float minimap_scales[] = {1.0f / 2, 3.0f / 8, 1.0f / 4}; /* of the panel on the bottom screen */
@@ -138,6 +162,10 @@ static const char **shader_names; /* "off", then shader_key() of each listed sha
 static const char *const steam_lang_default[] = {"en"};
 static const char **steam_lang_names; /* the Steam copy's translations (se_language) */
 static char saved_steam_lang[16] = "en", steam_path[1024]; /* as eggoftime.ini has them */
+#ifdef __SWITCH2__
+/* The Steam assets are copied next to the NRO by pc_prep.ps1: no picker, no ini path. */
+static const char switch2_steam_dir[] = "sdmc:/switch/ChronoTriggerEoT/steam/";
+#endif
 
 static Setting settings[SET_COUNT] = {
     /* The DS's system language, which the game reads at power-on (boot.c): changes apply at the next start. */
@@ -146,7 +174,23 @@ static Setting settings[SET_COUNT] = {
     [SET_WINDOW] = {"window", "Window mode", 3, WINDOW_BORDERLESS, window_names, window_labels},
     [SET_LAYOUT] = {"layout", "Layout", LAYOUT_COUNT, EGG_SINGLE_SCREEN ? LAYOUT_TOP : LAYOUT_STACKED, layout_names, layout_labels}, /* also F2 */
     /* The other DS screen in a window of its own, for a second monitor; the main window shows the top only. */
-    [SET_SECOND] = {"secondscreen", "Second screen window", 2, 0, onoff_names, onoff_labels},
+    [SET_SECOND] = {"secondscreen",
+#ifdef __SWITCH2__
+        "Gameshare second screen",
+#else
+        "Second screen window",
+#endif
+        2, 0, onoff_names, onoff_labels},
+    /* What the GameShare guest hears: the same mix as the host, minus the
+     * unwanted part. FMV audio counts as music. */
+    [SET_GS_HOST_AUDIO] = {"hostaudio", "Audio Host", 4, GS_AUDIO_BOTH, gs_audio_names, gs_audio_labels},
+    [SET_GAMESHARE_AUDIO] = {"gameshareaudio", "Audio Client", 4, GS_AUDIO_SFX, gs_audio_names, gs_audio_labels},
+    /* Only read when a GameShare session starts: +ms delays the host, -ms the guest. */
+    [SET_GS_DELAY] = {"gamesharedelay", "GameShare audio delay", GS_DELAY_STEPS, GS_DELAY_ZERO, gs_delay_names, NULL},
+    /* Enhanced: the single-screen steel-button battle interface (touch). Classic: the game's own menu. */
+    [SET_BATTLE_UI_MODE] = {"battleui", "Battle UI", 2, BATTLE_UI_CLASSIC, battle_ui_names, battle_ui_labels},
+    /* The gap between the two rotated screens in Tate (0 or 96 pixels). */
+    [SET_TATE_GAP] = {"tategap", "Tate gap", 2, TATE_GAP_ON, onoff_names, onoff_labels},
     [SET_RESOLUTION] = {"resolution", "Internal resolution", RES_MAX + 1, 0, res_names, NULL},
     [SET_ASPECT] = {"aspect", "Aspect ratio", 5, ASPECT_16_9, aspect_names, aspect_labels},
     /* Zoom out: more rows in the same place, in the field and the world map (video.c). */
@@ -177,12 +221,15 @@ static Setting settings[SET_COUNT] = {
     [SET_FONT_BIG] = {"fontbig", "Big font size", 24, 0, font_size_names, font_size_labels},
     [SET_FONT_SMALL] = {"fontsmall", "Small font size", 24, 0, font_size_names, font_size_labels},
     /* Fast forward (main.c, sched.c); Normal speed keeps the music sequences on the host's clock (snd.c). */
-    [SET_FF_MUSIC] = {"ffmusic", "Fast forward music", 2, FF_MUSIC_FAST, ff_music_names, ff_music_labels},
+    [SET_FF_MUSIC] = {"ffmusic", "Fast forward music", 3, FF_MUSIC_SMOOTH, ff_music_names, ff_music_labels},
     /* Music only mutes every channel but the BGM players' while fast forwarding (snd.c). */
     [SET_FF_SOUND] = {"ffsound", "Fast forward sound", 2, FF_SOUND_ALL, ff_sound_names, ff_sound_labels},
     /* At power-on, the "Licensed by Nintendo" and Square Enix logos left out, and the intro movie (patches.c). */
-    [SET_SKIP_LOGOS] = {"skiplogos", "Skip intro logos", 2, 0, onoff_names, onoff_labels},
+    [SET_SKIP_LOGOS] = {"skiplogos", "Skip intro logos", 2, 1, onoff_names, onoff_labels},
     [SET_SKIP_MOVIE] = {"skipintro", "Skip intro movie", 2, 0, onoff_names, onoff_labels},
+    /* Resume point: where the player was, offered at the next start (resume.c). */
+    [SET_RESUME] = {"resume", "Resume point", 2, 1, onoff_names, onoff_labels},
+    [SET_FULL_ANALOG] = {"fullanalog", "Full analog", 2, 0, onoff_names, onoff_labels},
     /* The virtual pad's extra buttons (vpad.c), on phones: host actions, off unless chosen. */
     [SET_PAD_SIZE] = {"padsize", "Pad: Buttons size", 11, 5, pad_size_names, pad_size_labels},
     [SET_PAD_OPACITY] = {"padopacity", "Pad: Buttons opacity", 10, 9, pad_opacity_names, pad_opacity_labels},
@@ -312,6 +359,16 @@ void display_hint(const char *text, unsigned ms) {
     message_changed(ms);
 }
 
+static int view_layout(const View *v);
+
+/* A runtime overlay rotated into the TATE picture, its unrotated w x h scaled
+ * box anchored at (x,y) as a rotated footprint. */
+static void draw_rot_overlay(SDL_Texture *tex, const SDL_FRect *src, float w, float h, float x, float y) {
+    SDL_FPoint c = {x + h / 2, y + w / 2};
+    SDL_FRect pre = {c.x - w / 2, c.y - h / 2, w, h};
+    SDL_RenderTextureRotated(primary.ren, tex, src, &pre, -90.0, NULL, SDL_FLIP_NONE);
+}
+
 /* The last change, scaled with the window, top left on a dark box. */
 static void draw_message(void) {
     if (!message[0] || SDL_GetTicks() >= message_until) return;
@@ -329,10 +386,28 @@ static void draw_message(void) {
     }
     SDL_GetRenderOutputSize(ren, &ww, &wh);
     float k = SDL_max(2.0f, SDL_floorf(wh / 270.0f));
+    SDL_FRect src = {0, 0, (float)message_w, MESSAGE_H};
+    if (view_layout(&primary) == LAYOUT_TATE) {
+        /* Rotated, bottom left of the sideways picture. */
+        draw_rot_overlay(message_tex, &src, message_w * k, MESSAGE_H * k, 4 * k, wh - (message_w * k + 8 * k));
+        return;
+    }
     float x = message_bottom ? SDL_roundf((ww - message_w * k) / 2) : 4 * k;
     float y = message_bottom ? wh - (MESSAGE_H + 8) * k : 4 * k;
-    SDL_RenderTexture(ren, message_tex, &(SDL_FRect){0, 0, (float)message_w, MESSAGE_H},
-                      &(SDL_FRect){x, y, message_w * k, MESSAGE_H * k});
+    SDL_RenderTexture(ren, message_tex, &src, &(SDL_FRect){x, y, message_w * k, MESSAGE_H * k});
+}
+
+/* Cut a line to tw pixels, always on a UTF-8 character boundary (a 3-byte Japanese letter
+ * must not be split, which used to leave a stray lead byte drawn as a space). */
+static void fit_utf8(char *t, int tw) {
+    if (ui_text_width(t) <= tw) return;
+    size_t n = strlen(t);
+    while (n) {
+        if ((t[--n] & 0xC0) == 0x80) continue; /* a continuation byte: back up to the letter's lead */
+        t[n] = 0;
+        if (ui_text_width(t) <= tw) return;
+    }
+    t[0] = 0;
 }
 
 void display_popup(const uint32_t *image, int size, const char *line1, const char *line2, unsigned ms) {
@@ -342,8 +417,8 @@ void display_popup(const uint32_t *image, int size, const char *line1, const cha
     char a[128], b[128];
     snprintf(a, sizeof a, "%s", line1);
     snprintf(b, sizeof b, "%s", line2);
-    for (char *t = a; ui_text_width(t) > tw;) t[strlen(t) - 1] = 0; /* cut to the widest popup */
-    for (char *t = b; ui_text_width(t) > tw;) t[strlen(t) - 1] = 0;
+    fit_utf8(a, tw); /* cut to the widest popup */
+    fit_utf8(b, tw);
     popup_w = tx + SDL_max(ui_text_width(a), ui_text_width(b)) + PAD;
     for (int y = 0; y < POPUP_H; y++) { /* a dark translucent panel with a light rim and a teal line at the top */
         for (int x = 0; x < popup_w; x++) {
@@ -386,8 +461,14 @@ static void draw_popup(void) {
     Uint64 edge = SDL_min(now - popup_from, popup_until - now); /* ms from the nearer end */
     float in = edge >= POPUP_SLIDE_MS ? 1.0f : (float)edge / POPUP_SLIDE_MS;
     in = 1 - (1 - in) * (1 - in); /* eased */
+    SDL_FRect src = {0, 0, (float)popup_w, POPUP_H};
+    if (view_layout(&primary) == LAYOUT_TATE) {
+        float h = POPUP_H * k;
+        draw_rot_overlay(popup_tex, &src, w, h, 4 * k, wh - (w + 8 * k) * in);
+        return;
+    }
     SDL_FRect dst = {ww - (4 * k + w) * in, 4 * k, w, POPUP_H * k};
-    SDL_RenderTexture(ren, popup_tex, &(SDL_FRect){0, 0, (float)popup_w, POPUP_H}, &dst);
+    SDL_RenderTexture(ren, popup_tex, &src, &dst);
 }
 
 static int lookup(const char *const *names, int n, const char *v) {
@@ -411,7 +492,9 @@ static void load_settings(void) {
         int v;
         if (!strcmp(key, "shader")) snprintf(saved_shader, sizeof saved_shader, "%s", val);
         if (!strcmp(key, "steamlang")) snprintf(saved_steam_lang, sizeof saved_steam_lang, "%s", val);
+#ifndef __SWITCH2__
         if (!strcmp(key, "steampath")) snprintf(steam_path, sizeof steam_path, "%s", val);
+#endif
         if (!strcmp(key, "swap")) swapped = val[0] == '1';
         else if (!strcmp(key, "secondplace")) {
             SDL_Rect r;
@@ -433,7 +516,9 @@ static void save_settings(void) {
     fprintf(f, "# Egg of Time display settings (System Settings menu; F2 layout, F3 swap screens, F4 filter)\n");
     fprintf(f, "swap = %d\n", swapped);
     if (second_rect.w) fprintf(f, "secondplace = %d, %d, %d, %d\n", second_rect.x, second_rect.y, second_rect.w, second_rect.h);
+#ifndef __SWITCH2__
     if (steam_path[0]) fprintf(f, "steampath = %s\n", steam_path);
+#endif
     for (int i = 0; i < SET_COUNT; i++) {
         /* without the copy, the translation chosen with it is kept */
         const char *v = i == SET_STEAM_LANG && !steam_lang_names ? saved_steam_lang : settings[i].names[settings[i].value];
@@ -457,14 +542,22 @@ static int main_shown(const View *v) { return view_layout(v) == LAYOUT_TOP && !v
 /* Stacked, or Portrait (stacked upright): the top screen over the bottom one. */
 static int stacked(int l) { return l == LAYOUT_STACKED || l == LAYOUT_PORTRAIT; }
 
+static int tate_gap(void) { return SETTING(SET_TATE_GAP) == TATE_GAP_ON ? TATE_GAP_PX : 0; }
+
 static void content_size(const View *v, int *w, int *h) {
     int l = view_layout(v);
+    if (l == LAYOUT_TATE) { /* both screens rotated 90 degrees, side by side in the rotated frame:
+                             * they stack vertically when the console is held sideways */
+        *w = SCREEN_H * 2 + tate_gap();
+        *h = SCREEN_W;
+        return;
+    }
     *w = l == LAYOUT_SIDE ? SCREEN_W * 2 : main_shown(v) ? main_w - 2 * main_guard : SCREEN_W;
     *h = stacked(l) ? SCREEN_H * 2 : main_shown(v) ? main_h - 2 * main_guard_rows : SCREEN_H;
 }
 
 /* The view runs the chosen shader (the main window only: the second window uses the graphics filter). */
-static int view_shader(const View *v) { return v == &primary && SETTING(SET_SHADER) != 0; }
+static int view_shader(const View *v) { return v == &primary && SETTING(SET_SHADER) != 0 && view_layout(v) != LAYOUT_TATE; }
 
 /* Camera smoothing (framerates above 60): between game frames, the field picture is shown slid back toward
  * where the camera was, by the fraction of the frame still to come (main.c), so scrolling moves on every
@@ -520,7 +613,11 @@ static int screen_slot(const View *v, int screen, int *x, int *y) {
     int slot = screen ^ view_swapped(v), l = view_layout(v); /* position: 0 first (top/left), 1 second */
     if (!v->win || (l == LAYOUT_TOP && slot != 0)) return 0;
     *x = slot && l == LAYOUT_SIDE ? SCREEN_W : 0;
+    /* Tate: the two rotated screens sit left/right in the rotated frame
+     * (top screen first/left), so they appear one above the other when held
+     * sideways. */
     *y = slot && stacked(l) ? SCREEN_H : 0;
+    if (l == LAYOUT_TATE) *x = slot ? SCREEN_H + tate_gap() : 0;
     return 1;
 }
 
@@ -555,6 +652,7 @@ static SDL_FRect dest_rect(const View *v) {
     content_size(v, &cw, &ch);
     SDL_GetRenderOutputSize(v->ren, &ww, &wh);
     int integer = SETTING(SET_FILTER) == FILTER_PIXEL && !view_shader(v);
+    if (view_layout(v) == LAYOUT_TATE) return fit_aspect((float)ww, (float)wh, (float)(SCREEN_H * 2 + tate_gap()), (float)SCREEN_W, integer);
     if (view_layout(v) == LAYOUT_PORTRAIT) return fit_portrait((float)ww, (float)wh, integer); /* at the top: the pad below */
     float h = SDL_min((float)wh, (float)ww * ch / cw);
     if (integer && h >= ch) {
@@ -604,7 +702,7 @@ static int second_display_follow(void) {
 
 /* The app upright for Portrait, else landscape (either way up); logs the layout the main window shows. */
 static void apply_orientation(void) {
-    int l = view_layout(&primary), portrait = l == LAYOUT_PORTRAIT;
+    int l = view_layout(&primary), portrait = l == LAYOUT_PORTRAIT || l == LAYOUT_TATE;
     static int logged = -1;
     if (l != logged) rt_log("layout: %s", layout_names[l]), logged = l;
     SDL_SetAtomicInt(&portrait_on, portrait);
@@ -867,27 +965,51 @@ static void compose_rows(const HdJob *j) {
 #define HD_WORKERS 6
 static HdJob hd_jobs[HD_WORKERS + 1];
 static SDL_Semaphore *hd_go[HD_WORKERS], *hd_done;
+static SDL_Thread *hd_threads[HD_WORKERS];
+static SDL_AtomicInt hd_stop;
 static int hd_workers = -1;
 
 static int SDLCALL hd_worker(void *arg) {
     int i = (int)(intptr_t)arg;
     for (;;) {
         SDL_WaitSemaphore(hd_go[i]);
+        if (SDL_GetAtomicInt(&hd_stop)) break; /* exit before SDL_Quit: no threads survive a relaunch */
         compose_rows(&hd_jobs[i]);
         SDL_SignalSemaphore(hd_done);
     }
     return 0;
 }
 
+/* Host thread, at shutdown: stop and JOIN the workers. HBmenu can reuse the
+ * process image, so detached workers from one launch crash the next one. */
+void display_hd_shutdown(void) {
+    if (hd_workers < 0) return;
+    SDL_SetAtomicInt(&hd_stop, 1);
+    for (int i = 0; i < hd_workers; i++) SDL_SignalSemaphore(hd_go[i]);
+    for (int i = 0; i < hd_workers; i++) {
+        if (hd_threads[i]) SDL_WaitThread(hd_threads[i], NULL);
+        hd_threads[i] = NULL;
+    }
+    for (int i = 0; i < hd_workers; i++) {
+        if (hd_go[i]) SDL_DestroySemaphore(hd_go[i]);
+        hd_go[i] = NULL;
+    }
+    if (hd_done) SDL_DestroySemaphore(hd_done);
+    hd_done = NULL;
+    hd_workers = -1;
+    SDL_SetAtomicInt(&hd_stop, 0);
+}
+
 static void compose_hd(const HdJob *job) {
     if (hd_workers < 0) {
         int want = SDL_clamp(SDL_GetNumLogicalCPUCores() - 2, 0, HD_WORKERS);
+        SDL_SetAtomicInt(&hd_stop, 0);
         hd_done = SDL_CreateSemaphore(0);
         for (hd_workers = 0; hd_done && hd_workers < want; hd_workers++) {
             if (!(hd_go[hd_workers] = SDL_CreateSemaphore(0))) break;
             SDL_Thread *t = SDL_CreateThread(hd_worker, "hd", (void *)(intptr_t)hd_workers);
             if (!t) break;
-            SDL_DetachThread(t);
+            hd_threads[hd_workers] = t; /* joined at exit, never detached */
         }
     }
     int bands = hd_workers + 1;
@@ -1069,6 +1191,21 @@ static void draw_tex(const View *v, int tex, SDL_FRect s, SDL_FRect d) {
     if (hk) SDL_RenderTexture(v->ren, v->hd_tex[tex], &(SDL_FRect){s.x * hk, s.y * hk, s.w * hk, s.h * hk}, &d);
 }
 
+/* TATE: a 256x192 screen drawn counter-clockwise into a 192x256 slot. The source
+ * buffers stay in DS order; only the destination is rotated, so emulator
+ * geometry, HD art and hit testing keep using native coordinates. */
+static void draw_rot_tex(const View *v, int tex, int x, int y, int n) {
+    int w = screen_width(tex), h = screen_height(tex);
+    int k = !view_shader(v) && SETTING(SET_FILTER) == FILTER_SMOOTH ? SMOOTH_SCALE : 1, hk = v->hd_k[tex];
+    SDL_FRect foot = {(float)x * n, (float)y * n, (float)h * n, (float)w * n};
+    SDL_FPoint c = {foot.x + foot.w / 2, foot.y + foot.h / 2};
+    SDL_FRect pre = {c.x - (float)w * n / 2, c.y - (float)h * n / 2, (float)w * n, (float)h * n};
+    SDL_RenderTextureRotated(v->ren, k > 1 ? v->smooth[tex] : v->native[tex],
+                             &(SDL_FRect){0, 0, (float)w * k, (float)h * k}, &pre, -90.0, NULL, SDL_FLIP_NONE);
+    if (hk) SDL_RenderTextureRotated(v->ren, v->hd_tex[tex],
+                                     &(SDL_FRect){0, 0, (float)w * hk, (float)h * hk}, &pre, -90.0, NULL, SDL_FLIP_NONE);
+}
+
 /* Zoomed out, the UI layer over the main screen (at x, y, cw x ch native pixels), not slid with camera smoothing.
  * Smaller: at the picture's scale, on the screen's own 192 rows in its middle (on the picture's pixels, so its text
  * scales as evenly). Original size: at the scale and in the place it has when not zoomed out, its 192 rows over the
@@ -1091,10 +1228,12 @@ static void draw_ui(const View *v, int x, int y, int n, int cw, int ch) {
              (SDL_FRect){(float)x * n, ((float)y + top) * n, (float)cw * n, (float)SCREEN_H * n});
 }
 
+
 /* The battle UI over the main screen's shown part (at x, y, cw x ch native pixels), not slid. */
 static void draw_battle_ui(const View *v, int x, int y, int n, int cw, int ch) {
     if (!bui_on || v != &primary) return;
-    draw_tex(v, 6, (SDL_FRect){0, 0, (float)bui_w, (float)bui_h}, (SDL_FRect){(float)x * n, (float)y * n, (float)cw * n, (float)ch * n});
+    draw_tex(v, 6, (SDL_FRect){0, 0, (float)bui_w, (float)bui_h},
+             (SDL_FRect){(float)x * n, (float)y * n, (float)cw * n, (float)ch * n});
 }
 
 /* Draws the view's shown screens into its internal target, then the target into its window (through the shader
@@ -1119,8 +1258,14 @@ static void draw_screens(View *v) {
         int tex = screen == 0 && main_shown(v) ? 2 : screen; /* the main screen alone */
         if (tex != 2 || !main_guard) {
             int w = screen_width(tex), h = screen_height(tex);
-            SDL_FRect r = {(float)x * n, (float)y * n, (float)w * n, (float)h * n};
-            draw_tex(v, tex, (SDL_FRect){0, 0, (float)w, (float)h}, r);
+            SDL_FRect r;
+            if (view_layout(v) == LAYOUT_TATE) {
+                r = (SDL_FRect){(float)x * n, (float)y * n, (float)h * n, (float)w * n};
+                draw_rot_tex(v, tex, x, y, n);
+            } else {
+                r = (SDL_FRect){(float)x * n, (float)y * n, (float)w * n, (float)h * n};
+                draw_tex(v, tex, (SDL_FRect){0, 0, (float)w, (float)h}, r);
+            }
             screens[nshown] = screen;
             shown[nshown++] = r;
             if (tex == 2) draw_ui(v, x, y, n, cw, ch), draw_battle_ui(v, x, y, n, cw, ch);
@@ -1339,13 +1484,45 @@ void display_event(const SDL_Event *e) {
 
 void display_reload_settings(void) {
     snprintf(ini_path, sizeof ini_path, "%seggoftime.ini", rt_data_dir());
+    init_gs_delay_names();
     load_settings();
 }
 
 int display_init(void) {
     snprintf(ini_path, sizeof ini_path, "%seggoftime.ini", rt_data_dir());
+    init_gs_delay_names();
     load_settings();
+#ifdef __SWITCH2__
+    /* Autoimport: use the fixed Steam folder when its archive is actually there. */
+    if (steam_path[0] == 0) {
+        SDL_PathInfo info;
+        char archive[1200];
+        snprintf(archive, sizeof archive, "%sresources.bin", switch2_steam_dir);
+        if (SDL_GetPathInfo(switch2_steam_dir, &info) && info.type == SDL_PATHTYPE_DIRECTORY &&
+            SDL_GetPathInfo(archive, &info) && info.type == SDL_PATHTYPE_FILE)
+            snprintf(steam_path, sizeof steam_path, "%s", switch2_steam_dir);
+    }
+#endif
     se_init(steam_path); /* the Steam copy: the menu lists its settings */
+#ifdef __SWITCH2__
+    {
+        /* Make it obvious from the log which Steam assets were found. */
+        static const char *const movies[] = {"001.dat", "002.dat", "003.dat", "004.dat",
+                                             "005.dat", "006.dat", "007.dat", "007-en.dat", "008.dat"};
+        SDL_PathInfo info;
+        char path[1200];
+        int found = 0;
+        rt_log("steam dir: %s", steam_path[0] ? steam_path : "(none)");
+        rt_log("steam resources.bin: %s", se_available() ? "loaded" : "missing");
+        if (se_available()) rt_log("steam languages: %d", se_language_count());
+        for (size_t i = 0; i < sizeof movies / sizeof movies[0]; i++) {
+            snprintf(path, sizeof path, "%s%s", steam_path, movies[i]);
+            if (SDL_GetPathInfo(path, &info) && info.type == SDL_PATHTYPE_FILE) found++;
+            else rt_log("steam movie missing: %s", movies[i]);
+        }
+        rt_log("steam movies: %d/%d", found, (int)(sizeof movies / sizeof movies[0]));
+    }
+#endif
     list_steam_languages();
     shader_scan();
     force_windowed = SDL_getenv("EGG_WINDOWED") != NULL;
@@ -1389,6 +1566,7 @@ static void battle_ui_frame(const uint32_t *bottom) {
     int cw, ch, lx, ly;
     SDL_FRect m;
     bui_on = tm_on = 0;
+    if (view_layout(&primary) == LAYOUT_TATE) return; /* unrotated 256x192 layers do not map here */
     if (sysmenu_is_open() && tmenu_wanted() && layer_rect(&primary, &lx, &ly, &cw, &ch) && menu_rect(&primary, &m)) {
         /* System Settings by touch, on the same layer: the battle UI's rows, as wide as the window */
         battle_ui_size(cw, ch, SETTING(SET_ZOOM_UI), &bui_w, &bui_h);
@@ -1409,8 +1587,8 @@ static void battle_ui_frame(const uint32_t *bottom) {
     bui_n = battle_ui_compose(bui_px, bui_w, bui_h, bottom, battle_list_frame(bottom), bui_hits, (int)SDL_arraysize(bui_hits),
                               &bui_state);
     bui_on = bui_n > 0;
-    bui_bottom = bottom;
     if (bui_on) upload(&primary, 6, bui_px, 1);
+    bui_bottom = bottom;
 }
 
 /* The bottom screen to the second display as the main window would show it: the Color setting applied, Smooth's
@@ -1472,6 +1650,9 @@ void display_frame(const uint32_t *const screens[3], const uint32_t *party, cons
     still_on = main_guard && still;
     if (new_frame || reupload || (reupload_second && second_display_on())) {
         hd_frame = hd;
+#ifdef __SWITCH2__
+        if (new_frame) ns2_gameshare_present(screens[1], SCREEN_W, SCREEN_H);
+#endif
         if (second_display_on()) submit_second(screens[1]);
         int shown[3] = {0};
         View *at[3] = {&primary, &primary, &primary}; /* the window each screen is uploaded to */
@@ -1496,7 +1677,17 @@ void display_frame(const uint32_t *const screens[3], const uint32_t *party, cons
     SDL_Renderer *ren = primary.ren;
     SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
     SDL_RenderClear(ren);
-    int movie = movie_draw(ren);
+    int movie;
+    if (view_layout(&primary) == LAYOUT_TATE) {
+        /* The movie replaces the DS top screen: same slot, rotated with it. */
+        int mx, my;
+        if (screen_slot(&primary, 0, &mx, &my)) {
+            SDL_FRect d = dest_rect(&primary);
+            float s = d.w / (float)(SCREEN_H * 2 + tate_gap());
+            SDL_FRect foot = {d.x + mx * s, d.y + my * s, (float)SCREEN_H * s, (float)SCREEN_W * s};
+            movie = movie_draw_rotated(ren, &foot);
+        } else movie = movie_draw(ren);
+    } else movie = movie_draw(ren);
     if (second_display_on() && movie) { /* black there during a movie */
         static uint32_t black[SCREEN_W * SCREEN_H];
         second_display_submit(black, SCREEN_W, SCREEN_H, 0, NULL, 0, (SDL_Rect){0, 0, 0, 0}, 0);
@@ -1595,13 +1786,16 @@ float display_pad_opacity(void) { return 0.1f + 0.1f * (float)SETTING(SET_PAD_OP
 int display_setting_shown(int id) {
     switch (id) {
     case SET_LAYOUT: return !screen_elsewhere(); /* one screen per window */
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(__SWITCH2__)
     case SET_WINDOW: return 0; /* always full screen (apply_window_mode) */
+#endif
+#ifdef __ANDROID__
     case SET_SECOND: return 0; /* one window: a second display takes the bottom screen by itself (second_display.c) */
 #endif
     case SET_LANGUAGE: return !RT_JAPAN;
     case SET_LANGUAGE_JP: return RT_JAPAN;
     case SET_ZOOM_UI: return SETTING(SET_ZOOM) != 0;
+    case SET_TATE_GAP: return SETTING(SET_LAYOUT) == LAYOUT_TATE;
     case SET_FILL: return SETTING(SET_ASPECT) != ASPECT_ORIGINAL || SETTING(SET_ZOOM);
     case SET_STEAM:
     case SET_STEAM_ACHIEVEMENTS:
@@ -1649,6 +1843,11 @@ const char *display_shader_path(void) { return SETTING(SET_SHADER) ? settings[SE
 static const char *steam_language_label(const char *code) { return ui_language_name(code); }
 
 const char *display_setting_label(int id, int v) {
+    if (id == SET_GS_DELAY) {
+        static char buf[16];
+        snprintf(buf, sizeof buf, "%+d ms", GS_DELAY_MS(v));
+        return buf;
+    }
     if (id == SET_SHADER) return v ? shader_label(v - 1) : "Off";
     if (id == SET_STEAM_LANG) return steam_language_label(settings[id].names[v]);
     if (is_language(id) && v >= settings[id].count) {
@@ -1666,12 +1865,12 @@ const char *display_setting_label(int id, int v) {
     return buf;
 }
 
-void display_setting_set(int id, int v) {
+static void setting_set(int id, int v, int save) {
     if (is_language(id)) {
         settings[SET_STEAM_TEXT].value = v >= settings[id].count;
         if (v >= settings[id].count) settings[SET_STEAM_LANG].value = v - settings[id].count;
         else settings[id].value = v;
-        save_settings();
+        if (save) save_settings();
         return;
     }
     settings[id].value = v;
@@ -1693,8 +1892,20 @@ void display_setting_set(int id, int v) {
     case SET_FILTER:
     case SET_COLOR: reupload = 1; break;
     }
-    save_settings();
+    if (save) save_settings();
 }
+
+void display_setting_set(int id, int v) { setting_set(id, v, 1); }
+
+
+/* Temporary, runtime-only change: apply the setting but never write eggoftime.ini.
+ * Used for menus that need a different layout for as long as they are open. */
+void display_setting_set_temp(int id, int v) { setting_set(id, v, 0); }
+
+/* Same idea for screen order: 1 puts the bottom screen on the left in the
+ * side-by-side layout. Does not touch eggoftime.ini. */
+void display_screens_swap_temp(int on) { swapped = on; reupload = 1; }
+int display_screens_swap(void) { return swapped; }
 
 int display_camera_smoothing(void) { return camera_smoothing(); }
 
@@ -1717,6 +1928,12 @@ int display_screen_point(float wx, float wy, int screen, int *x, int *y) {
     if (screen == 0 && main_shown(v)) { /* a wide main screen: pixels of the 4:3 view in its middle */
         cx -= (float)(cw - SCREEN_W) / 2, cy -= (float)(ch - SCREEN_H) / 2;
     }
+    if (view_layout(v) == LAYOUT_TATE) {
+        /* Slot pixel (cx across 0..191, cy down 0..255) -> DS pixel of the
+         * counter-clockwise-rotated screen: sx = 255 - cy, sy = cx. */
+        float rx = cx, ry = cy;
+        cx = SCREEN_W - 1 - ry, cy = rx;
+    }
     if (cx < 0 || cy < 0 || cx >= SCREEN_W || cy >= SCREEN_H) return 0;
     *x = (int)cx;
     *y = (int)cy;
@@ -1728,6 +1945,11 @@ int display_window_point(int screen, int x, int y, float *wx, float *wy) {
     if (!screen_slot(&primary, screen, &sx, &sy)) return 0;
     content_size(&primary, &cw, &ch);
     SDL_FRect d = dest_rect(&primary);
+    if (view_layout(&primary) == LAYOUT_TATE) {
+        /* DS pixel (x,y) -> counter-clockwise-rotated slot pixel (y, 255-x). */
+        int rx = y, ry = SCREEN_W - 1 - x;
+        x = rx, y = ry;
+    }
     return SDL_RenderCoordinatesToWindow(primary.ren, d.x + (x + sx + 0.5f) * d.w / cw, d.y + (y + sy + 0.5f) * d.h / ch,
                                          wx, wy);
 }
@@ -1753,9 +1975,12 @@ int display_battle_tap(float wx, float wy, int *bx, int *by, int *lit, float *ro
     content_size(&primary, &cw, &ch);
     SDL_RenderCoordinatesFromWindow(primary.ren, wx, wy, &px, &py);
     SDL_FRect d = dest_rect(&primary);
-    float cx = (px - d.x) * cw / d.w - sx, cy = (py - d.y) * ch / d.h - sy; /* the main screen's shown pixels */
-    int lx = (int)SDL_floorf(cx * bui_w / cw), ly = (int)SDL_floorf(cy * bui_h / ch);
-    *row = cy * bui_h / ch;
+    int n = internal_scale(&primary, &d);
+    SDL_FRect bd = {(float)sx * n, (float)sy * n, (float)cw * n, (float)ch * n};
+    float rx = (px - d.x) * (float)cw * n / d.w, ry = (py - d.y) * (float)ch * n / d.h; /* internal pixels */
+    float cx = (rx - bd.x) * bui_w / bd.w, cy = (ry - bd.y) * bui_h / bd.h; /* layer pixels */
+    int lx = (int)SDL_floorf(cx), ly = (int)SDL_floorf(cy);
+    *row = cy;
     for (int i = 0; i < bui_n; i++) {
         const BuiHit *h = &bui_hits[i];
         if (lx < h->x0 || lx >= h->x1 || ly < h->y0 || ly >= h->y1) continue;
@@ -1768,7 +1993,7 @@ int display_battle_tap(float wx, float wy, int *bx, int *by, int *lit, float *ro
 int display_menu_point(float wx, float wy, int *lx, float *ly) {
     SDL_FRect m;
     float px, py;
-    if (!tm_on || !menu_rect(&primary, &m)) return 0;
+    if (view_layout(&primary) == LAYOUT_TATE || !tm_on || !menu_rect(&primary, &m)) return 0;
     SDL_RenderCoordinatesFromWindow(primary.ren, wx, wy, &px, &py);
     *lx = (int)SDL_floorf((px - m.x) * bui_w / m.w), *ly = (py - m.y) * bui_h / m.h;
     return 1;
@@ -1777,13 +2002,16 @@ int display_menu_point(float wx, float wy, int *lx, float *ly) {
 int display_battle_layer_point(int lx, int ly, float *wx, float *wy) {
     int cw, ch, sx, sy, rw, rh;
     SDL_FRect m;
+    if (view_layout(&primary) == LAYOUT_TATE) return 0;
     if (tm_on && menu_rect(&primary, &m))
         return SDL_RenderCoordinatesToWindow(primary.ren, m.x + (lx + 0.5f) * m.w / bui_w, m.y + (ly + 0.5f) * m.h / bui_h, wx, wy);
     if (!bui_on || !layer_rect(&primary, &sx, &sy, &rw, &rh)) return 0;
     content_size(&primary, &cw, &ch);
     SDL_FRect d = dest_rect(&primary);
-    float cx = (lx + 0.5f) * rw / bui_w + sx, cy = (ly + 0.5f) * rh / bui_h + sy;
-    return SDL_RenderCoordinatesToWindow(primary.ren, d.x + cx * d.w / cw, d.y + cy * d.h / ch, wx, wy);
+    int n = internal_scale(&primary, &d);
+    SDL_FRect bd = {(float)sx * n, (float)sy * n, (float)cw * n, (float)ch * n};
+    float rx = bd.x + (lx + 0.5f) * bd.w / bui_w, ry = bd.y + (ly + 0.5f) * bd.h / bui_h;
+    return SDL_RenderCoordinatesToWindow(primary.ren, d.x + rx * d.w / ((float)cw * n), d.y + ry * d.h / ((float)ch * n), wx, wy);
 }
 
 void display_capture(const char *path) { snprintf(capture_path, sizeof capture_path, "%s", path); }

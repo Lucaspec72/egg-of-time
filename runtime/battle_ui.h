@@ -1,4 +1,4 @@
-/* The one-screen DS-mode battle UI (battle_ui.c): in a DS-mode battle shown on one screen, the game's battle menu is
+/* The Enhanced battle UI (battle_ui.c): in a battle shown on one screen, the game's DS-mode battle menu is
  * on the hidden bottom screen. These read that screen's steel buttons and lay them out in the corners of the
  * picture (a layer of their own), each piece a tap that touches the button it came from. Pure functions of the
  * bottom screen's pixels (256 x 192, ABGR8888): the game's menu decides everything. */
@@ -9,6 +9,8 @@
 
 /* The battle menu's states, told by the buttons the bottom screen shows. */
 typedef enum { BUI_NONE, BUI_IDLE, BUI_COMMANDS, BUI_TECHS, BUI_ITEMS, BUI_TARGETS } BuiState;
+/* Authoritative battle menu state from overlay-0 RAM (no pixel analysis). */
+BuiState battle_ui_state_from_game(void);
 
 /* A steel button of the bottom screen (its outer rectangle), the teal-framed one lit; empty: a dark, unusable slot;
  * arrow: a list's scroll arrow. */

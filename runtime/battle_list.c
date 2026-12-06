@@ -26,6 +26,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "battle_ui.h"
 #include "dispatch.h"
 #include "rt.h"
 #include "single_screen.h"
@@ -52,6 +53,7 @@
 enum { SETTLE = 4, SETTLE_UNSURE = 12, SAME_FRAMES = 40, MISMATCH_FRAMES = 40, WRITE_FRAMES = 120, MAX_ENTRIES = 128, ENTRY_W = 244, ENTRY_H = 30 };
 
 enum { OFF, GATHER, RESTORE, READY, FAILED };
+
 
 static struct {
     BuiList l;
@@ -203,7 +205,7 @@ static int agrees(const uint32_t *bottom, const BuiButton *e, int n, int top) {
 static void capture(const uint32_t *bottom, const BuiButton *e, int n, int top) {
     for (int k = 0; k < n; k++) {
         int i = top + k;
-        if (e[k].lit || (e[k].empty && L.kind != BUI_TECHS) || i >= MAX_ENTRIES) continue; /* items: an empty cell */
+        if (e[k].lit || e[k].empty || i >= MAX_ENTRIES) continue;
         if (!L.l.ew) L.l.ew = SDL_min(e[k].w, ENTRY_W), L.l.eh = SDL_min(e[k].h, ENTRY_H);
         if (SDL_abs(e[k].w - L.l.ew) > 3 || SDL_abs(e[k].h - L.l.eh) > 3) continue; /* not an entry like the others */
         uint32_t *d = L.px + (size_t)i * (size_t)(L.l.ew * L.l.eh);

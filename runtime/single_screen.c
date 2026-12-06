@@ -209,6 +209,25 @@ static Scene current(void) {
     return sc;
 }
 
+/* The game's Extras menu (title screen -> Extras) is eight scene classes in
+ * overlay 9 (cOmakeTop/Movie/Illust/Music/Skill/Item/End/Map). Its screens
+ * have no single-screen composition in this port, so while one is running the
+ * host switches to a side-by-side layout with the bottom screen on the left. */
+static int extras_vt(uint32_t vt) {
+    return vt == 0x0214d6b0u || vt == 0x0214df5cu || vt == 0x0214f078u ||
+           vt == 0x0214f970u || vt == 0x02152204u || vt == 0x02153080u ||
+           vt == 0x0215466cu || vt == 0x021548d4u;
+}
+
+int ss_extras_active(void) {
+    /* GameShare DS mode disables single-screen at runtime (ss_set_enabled(0));
+     * changing the layout there would break host-top / guest-bottom. */
+    if (!ss_enabled()) return 0;
+    uint32_t base = rt_r32(CURRENT_SCENE);
+    if (base >> 24 != 0x02 || !rt_overlay_resident(9)) return 0;
+    return extras_vt(rt_r32(base));
+}
+
 /* The bottom screen's engine registers (POWCNT1 bit 15: engine A on the top screen). */
 static uint32_t bottom_io(void) { return (io_get16(0x304) & 0x8000) ? 0x1000u : 0; }
 
@@ -361,18 +380,25 @@ int ss_classic_only(void) { return 0; }
 int ss_classic_only(void) { return ss_main_alone() && !vpad_enabled(); } /* EGG_VPAD=1: as on Android (tests) */
 #endif
 
-/* Game Mode held at Classic while ss_classic_only: set each frame outside battle (overlay 3), so a Game Mode
- * chosen with both screens shown goes back to Classic once the layout shows the main screen alone again; the
- * battle it was started in keeps its interface. */
-static void hold_classic(void) {
+/* Battle interface held to the System Settings choice in single-screen mode,
+ * outside battle (overlay 3): Classic sets the game's Classic bit, Enhanced
+ * clears it so the game runs its DS-mode menu on the hidden bottom screen for
+ * the Enhanced one-screen UI (battle_ui.c). A battle already started keeps its
+ * interface. */
+static void hold_battle_mode(void) {
     uint32_t cfg = rt_r32(CONFIG);
+    /* Only in single-screen mode: GameShare and dual-screen layouts keep
+     * whatever Game Mode the player chose in the game's own options. */
     if (!ss_classic_only() || rt_overlay_resident(3) || cfg >> 24 != 0x02) return;
-    if (!(rt_r8(cfg + 2) & 0x80u)) rt_w8(cfg + 2, rt_r8(cfg + 2) | 0x80u);
+    int enhanced = display_setting_get(SET_BATTLE_UI_MODE) == BATTLE_UI_ENHANCED;
+    int classic_bit = rt_r8(cfg + 2) & 0x80u;
+    if (enhanced && classic_bit) rt_w8(cfg + 2, rt_r8(cfg + 2) & ~0x80u);
+    else if (!enhanced && !classic_bit) rt_w8(cfg + 2, rt_r8(cfg + 2) | 0x80u);
 }
 
 uint32_t ss_game_keys(uint32_t keys) {
     static int seen = SCENE_OTHER;
-    hold_classic();
+    hold_battle_mode();
     Scene sc = current();
     if (!ss_enabled()) sc.kind = SCENE_OTHER;
     if (sc.kind != seen) { /* a scene started */
@@ -1953,7 +1979,8 @@ int ss_compose(uint32_t *main, uint32_t *top, uint32_t *bottom, const uint32_t *
     int classic = cfg >> 24 == 0x02 && (rt_r8(cfg + 2) & 0x80u); /* Game Mode: a battle's interface */
     SDL_SetAtomicInt(&pad_wanted, (ss_main_alone() || display_portrait() || display_second_display()) && play && (!rt_overlay_resident(3) /* a battle */ || classic));
     int won = rt_overlay_resident(3) && rt_r8(BATTLE_WON); /* the results ("Earned 6 EXP."): no menu left */
-    int ds_battle = ss_main_alone() && play && rt_overlay_resident(3) && !classic && cfg >> 24 == 0x02;
+    int enhanced = display_setting_get(SET_BATTLE_UI_MODE) == BATTLE_UI_ENHANCED;
+    int ds_battle = ss_main_alone() && play && rt_overlay_resident(3) && !classic && enhanced && cfg >> 24 == 0x02;
     SDL_SetAtomicInt(&battle_ui_wanted, ds_battle && !won);
     SDL_SetAtomicInt(&battle_results, ds_battle && won);
     if (play) { /* widescreen: the top screen with its margins (also with single screen mode off: the second window) */

@@ -75,6 +75,7 @@ static void read_files(const Archive *a, int rec, SdatFile **out, int *count, co
 }
 
 static void read_archive(void) {
+    seq_count = bank_count = wave_arc_count = 0; /* safe if this ever runs again in one process */
     const uint8_t *rom = rt_rom.data;
     size_t n = rt_rom.size;
     for (size_t at = 0; at + 0x40 <= n; at += 4) {
@@ -100,7 +101,8 @@ static void read_archive(void) {
         }
         read_files(&a, REC_BANK, &banks, &bank_count, "SBNK", "BANK");
         read_files(&a, REC_WAVEARC, &wave_arcs, &wave_arc_count, "SWAR", "WAVE");
-        rt_log("sdat: %d sequences, %d banks, %d wave archives", seq_count, bank_count, wave_arc_count);
+        rt_log("sdat: %d sequences, %d banks, %d wave archives at %u ms", seq_count, bank_count, wave_arc_count,
+               (unsigned)SDL_GetTicks());
         return;
     }
     rt_log("sdat: no sound archive in the ROM");

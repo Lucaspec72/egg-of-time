@@ -210,7 +210,10 @@ static int save(const int64_t *times) {
         if (times[i]) ok = fprintf(f, "%s = %lld\n", set[i].id, (long long)times[i]) > 0;
     }
     if (f && fclose(f) != 0) ok = 0;
-    if (ok) ok = SDL_RenamePath(tmp, path);
+    if (ok && !SDL_RenamePath(tmp, path)) { /* bool: true on success */
+        SDL_RemovePath(path);
+        ok = SDL_RenamePath(tmp, path);
+    }
     if (!ok) {
         remove(tmp);
         rt_log("local achievements: cannot write %s", path);

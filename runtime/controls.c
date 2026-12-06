@@ -12,7 +12,8 @@
 #define PAD_LT SDL_GAMEPAD_BUTTON_COUNT
 #define PAD_RT (SDL_GAMEPAD_BUTTON_COUNT + 1)
 #define PAD_NONE (-1)
-#define AXIS_PRESSED 16000 /* stick and trigger travel that counts as a press */
+#define AXIS_PRESSED 16000  /* trigger travel and axis rebinding that count as a press */
+#define STICK_PRESSED 8000 /* stick direction: matches ns2_analog.c's deadzone in both modes */
 #define CAPTURE_MS 5000
 
 typedef struct Binding { SDL_Scancode key; int pad; } Binding;
@@ -141,10 +142,10 @@ uint32_t controls_read(SDL_Gamepad *pad) {
     if (pad) {
         pad_type = SDL_GetGamepadType(pad);
         int ax = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX), ay = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY);
-        if (ax < -AXIS_PRESSED) keys |= KEY_LEFT;
-        if (ax > AXIS_PRESSED) keys |= KEY_RIGHT;
-        if (ay < -AXIS_PRESSED) keys |= KEY_UP;
-        if (ay > AXIS_PRESSED) keys |= KEY_DOWN;
+        if (ax < -STICK_PRESSED) keys |= KEY_LEFT;
+        if (ax > STICK_PRESSED) keys |= KEY_RIGHT;
+        if (ay < -STICK_PRESSED) keys |= KEY_UP;
+        if (ay > STICK_PRESSED) keys |= KEY_DOWN;
     }
     if ((keys & (KEY_LEFT | KEY_RIGHT)) == (KEY_LEFT | KEY_RIGHT)) keys &= ~(KEY_LEFT | KEY_RIGHT);
     if ((keys & (KEY_UP | KEY_DOWN)) == (KEY_UP | KEY_DOWN)) keys &= ~(KEY_UP | KEY_DOWN);
@@ -184,6 +185,15 @@ const char *controls_pad_label(int action) {
     if (b == PAD_NONE) return "-";
     if (b == PAD_LT) return "L trigger";
     if (b == PAD_RT) return "R trigger";
+#ifdef __SWITCH2__
+    /* Switch 2 pads are always Nintendo-layout; SDL's type probe can report
+     * an Xbox-like type, which mirrors A/B and X/Y in this menu. */
+    static const char *const switch2_face[] = {
+        [SDL_GAMEPAD_BUTTON_EAST] = "A",  [SDL_GAMEPAD_BUTTON_SOUTH] = "B",
+        [SDL_GAMEPAD_BUTTON_NORTH] = "X", [SDL_GAMEPAD_BUTTON_WEST] = "Y",
+    };
+    if (b >= 0 && b < (int)SDL_arraysize(switch2_face) && switch2_face[b]) return switch2_face[b];
+#endif
     /* Face buttons by the connected gamepad's own letters (East reads A on a Nintendo pad, B on an Xbox one). */
     SDL_GamepadButtonLabel l = SDL_GetGamepadButtonLabelForType(pad_type, (SDL_GamepadButton)b);
     if (l != SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN && l < (int)SDL_arraysize(face) && face[l]) return face[l];

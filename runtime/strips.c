@@ -58,6 +58,30 @@ static _Thread_local int my_worker; /* the calling thread's worker number: 0 but
 static _Atomic uint64_t clock_ns;
 static atomic_int clock_live;
 static int clock_slow; /* reading the clock is slow here (measured at strips_init): the side thread publishes it */
+
+#ifdef __SWITCH2__
+/* A relaunched NRO can reuse its BSS. A stale "started" makes strips_init()
+ * skip creating the side thread; boot then waits in strips_side_wait() for a
+ * side frame that can never arrive. */
+__attribute__((constructor)) static void strips_process_start(void) {
+    started = 0;
+    side_on = 0;
+    n_helpers = 0;
+    atomic_store(&quit, 0);
+    atomic_store(&gen.v, 0);
+    atomic_store(&side_gen.v, 0);
+    atomic_store(&side_done.v, 0);
+    atomic_store(&clock_ns, 0);
+    atomic_store(&clock_live, 0);
+    clock_slow = 0;
+    for (int p = 0; p < 2; p++) {
+        atomic_store(&pools[p].next.v, 0);
+        atomic_store(&pools[p].done.v, 0);
+        pools[p].run = 0;
+    }
+}
+#endif
+
 #define CLOCK_SLOW_NS 250
 #define CLOCK_SAME_MAX 64 /* reads of one published time before the clock is read itself (the side thread held up) */
 
@@ -202,8 +226,16 @@ void strips_run(int pool, StripFn fn, void *ctx, int x0, int x1) {
     atomic_fetch_add(&gen.v, 1);
     for (int i = 0; i < n_helpers; i++) wake(&helpers[i]);
     while (take(p, worker)) {}
-    while (atomic_load(&p->done.v) < p->n)
+    Uint64 t0 = SDL_GetTicksNS();
+    while (atomic_load(&p->done.v) < p->n) {
+        if (SDL_GetTicksNS() - t0 > 10u * SDL_NS_PER_MS) {
+            /* A helper thread may not survive a relaunch: release the waiters
+             * rather than spin forever. The line may be partially drawn. */
+            atomic_store(&p->done.v, p->n);
+            return;
+        }
         if (!take(&pools[!pool], worker)) SDL_CPUPauseInstruction(); /* the other screen's, while ours finish */
+    }
 }
 
 int strips_side(void (*fn)(void *ctx), void *ctx) {
@@ -218,11 +250,45 @@ int strips_side(void (*fn)(void *ctx), void *ctx) {
     return 1;
 }
 
+static void side_noop(void *ctx) { (void)ctx; }
+
+int strips_side_probe(Uint64 timeout_ns) {
+    if (!side_on) return 1; /* no side path will be taken */
+    for (int attempt = 0; attempt < 2; attempt++) {
+        if (strips_side(side_noop, NULL)) {
+            int g = atomic_load(&side_gen.v);
+            Uint64 t0 = SDL_GetTicksNS();
+            while (atomic_load(&side_done.v) != g) {
+                if (SDL_GetTicksNS() - t0 >= timeout_ns) {
+                    side_on = 0; /* dead or stuck: never take the side path again */
+                    return 0;
+                }
+                SDL_CPUPauseInstruction();
+            }
+            return 1;
+        }
+        SDL_Delay(1); /* it was asleep; let it wake and try once more */
+    }
+    side_on = 0;
+    return 0;
+}
+
 void strips_side_wait(void) {
     if (!side_on) return;
     int g = atomic_load(&side_gen.v);
-    while (atomic_load(&side_done.v) != g)
+    /* Never spin forever: a relaunch can leave a stale side thread that will
+     * not acknowledge the job. If it does not answer within a few lines,
+     * disable the side path and run the job here instead. */
+    Uint64 t0 = SDL_GetTicksNS();
+    while (atomic_load(&side_done.v) != g) {
+        if (SDL_GetTicksNS() - t0 > 2u * SDL_NS_PER_MS) {
+            side_on = 0;
+            if (side_fn) side_fn(side_ctx);
+            atomic_store(&side_done.v, g);
+            return;
+        }
         if (!take(&pools[1], my_worker)) SDL_CPUPauseInstruction(); /* the bottom screen's chunks, while it draws */
+    }
 }
 
 int strips_sleeping(void) {

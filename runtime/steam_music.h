@@ -17,6 +17,8 @@ int steam_music_has(const char *seq);
  * it is being unpacked (asking starts that); -1 when the copy has none or it is damaged. */
 int steam_music_get(const char *seq, SteamTrack **out);
 void steam_music_release(SteamTrack *t);
+/* Stop the unpack worker and free cached banks/effects before exit. */
+void steam_music_shutdown(void);
 
 /* Game thread, never waits: 1 and *out when the copy's sound effect seq ("SE_0A3": Sound/SE/SE_0A3.sab) is in
  * memory (kept for the program's life: releasing it does nothing); 0 while the effects are being unpacked (the first

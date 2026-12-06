@@ -22,12 +22,16 @@
 
 #include <SDL3/SDL.h>
 #include <curl/curl.h>
+#ifdef __SWITCH2__
+#include <switch.h> /* socketInitializeDefault for libcurl */
+#endif
 #include <rc_client.h>
 #include <rc_consoles.h>
 
 #include "cheevos.h"
 #include "display.h"
 #include "rt.h"
+#include "ui_text.h"
 
 #ifndef EGG_VERSION
 #define EGG_VERSION "dev"
@@ -37,7 +41,7 @@
 #define POPUP_MS 5000
 #define POPUP_WAIT_MS 3000 /* for the badge, before showing the popup without it */
 #define QUEUE_LEN 8
-#define HTTP_TIMEOUT_S 30
+#define HTTP_TIMEOUT_S 5 /* short enough that shutdown can JOIN request threads */
 #define LOGIN_LEN 256
 #define DTCM_RA_ADDR 0x1000000u /* rcheevos' DS map: main RAM at 0, DTCM here */
 #define LIST_REFRESH_MS 500
@@ -60,12 +64,20 @@ static Popup popups[QUEUE_LEN]; /* lock */
 static int popup_head, popup_count;
 static Uint64 popup_until;
 static char badge_dir[1024];
+/* Request threads are JOINED at exit: HBmenu can reuse the process image, and
+ * a detached curl thread waking up in the next launch crashes it. */
+#define HTTP_MAX 16
+static SDL_Thread *http_threads[HTTP_MAX];
+static SDL_AtomicInt http_busy;
+/* Badge download threads used to be detached and outlived a relaunch. */
+static SDL_Thread **badge_threads;
+static int badge_thread_count, badge_thread_cap;
 
 static void notify(const char *fmt, ...) {
     char text[64];
     va_list ap;
     va_start(ap, fmt);
-    vsnprintf(text, sizeof text, fmt, ap);
+    vsnprintf(text, sizeof text, ui_text(fmt), ap); /* translated notice, then the name/error filled in */
     va_end(ap);
     rt_log("cheevos: %s", text);
     SDL_LockMutex(lock);
@@ -189,6 +201,10 @@ static CURLcode http(const char *url, const char *post, const char *content_type
         curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
         curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
         curl_easy_setopt(curl, CURLOPT_TIMEOUT, (long)HTTP_TIMEOUT_S);
+#ifdef __SWITCH2__
+        /* libcurl on Switch uses mbedTLS: point it at the bundled CA store. */
+        curl_easy_setopt(curl, CURLOPT_CAINFO, "sdmc:/switch/ChronoTriggerEoT/cacert.pem");
+#endif
 #ifdef _WIN32
         curl_easy_setopt(curl, CURLOPT_SSL_OPTIONS, (long)CURLSSLOPT_NATIVE_CA); /* Windows' certificate store */
 #endif
@@ -235,6 +251,22 @@ static int SDLCALL http_thread(void *arg) {
     return 0;
 }
 
+static void http_add(SDL_Thread *t) {
+    while (!SDL_CompareAndSwapAtomicInt(&http_busy, 0, 1)) SDL_Delay(0);
+    int added = 0;
+    for (int i = 0; i < HTTP_MAX; i++) if (!http_threads[i]) { http_threads[i] = t, added = 1; break; }
+    SDL_SetAtomicInt(&http_busy, 0);
+    if (!added) SDL_DetachThread(t); /* table full: last resort */
+}
+
+static int http_take(SDL_Thread *out[HTTP_MAX]) {
+    while (!SDL_CompareAndSwapAtomicInt(&http_busy, 0, 1)) SDL_Delay(0);
+    int n = 0;
+    for (int i = 0; i < HTTP_MAX; i++) if (http_threads[i]) out[n++] = http_threads[i], http_threads[i] = NULL;
+    SDL_SetAtomicInt(&http_busy, 0);
+    return n;
+}
+
 static void RC_CCONV server_call(const rc_api_request_t *req, rc_client_server_callback_t callback, void *callback_data,
                                  rc_client_t *c) {
     (void)c;
@@ -251,7 +283,7 @@ static void RC_CCONV server_call(const rc_api_request_t *req, rc_client_server_c
     r->callback_data = callback_data;
     SDL_Thread *t = SDL_CreateThread(http_thread, "cheevos http", r);
     if (t) {
-        SDL_DetachThread(t);
+        http_add(t); /* joined at exit, never detached */
         return;
     }
     SDL_free(r->url);
@@ -356,7 +388,13 @@ const uint32_t *cheevos_badge(const char *image_url) {
             SDL_AddAtomicInt(&fetches, 1);
             SDL_Thread *t = SDL_CreateThread(badge_thread, "cheevos badge", url);
             if (t) {
-                SDL_DetachThread(t);
+                if (badge_thread_count == badge_thread_cap) {
+                    int cap = badge_thread_cap ? badge_thread_cap * 2 : 16;
+                    SDL_Thread **grown = SDL_realloc(badge_threads, (size_t)cap * sizeof *grown);
+                    if (grown) badge_threads = grown, badge_thread_cap = cap;
+                }
+                if (badge_thread_count < badge_thread_cap) badge_threads[badge_thread_count++] = t;
+                else SDL_DetachThread(t);
             } else {
                 b->state = BADGE_FAILED;
                 SDL_AddAtomicInt(&fetches, -1);
@@ -454,9 +492,20 @@ static void RC_CCONV event(const rc_client_event_t *e, rc_client_t *c) {
     }
 }
 
+static int sockets_up, curl_up;
+
 void cheevos_init(void) {
     lock = SDL_CreateMutex();
+#ifdef __SWITCH2__
+    Result sr = socketInitializeDefault();
+    if (R_FAILED(sr)) {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "RetroAchievements: socket init failed 0x%x", sr);
+        return;
+    }
+    sockets_up = 1;
+#endif
     if (!lock || curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK) return;
+    curl_up = 1;
     client = rc_client_create(read_memory, server_call);
     if (!client) return;
     rc_client_enable_logging(client, RC_CLIENT_LOG_LEVEL_WARN, log_message);
@@ -479,6 +528,33 @@ void cheevos_init(void) {
     if (password[0]) rc_client_begin_login_with_password(client, user, password, logged_in, NULL);
     else rc_client_begin_login_with_token(client, user, token, logged_in, NULL);
     SDL_memset(password, 0, sizeof password);
+}
+
+void cheevos_shutdown(void) {
+    /* Join request threads BEFORE tearing curl/sockets down: a detached thread
+     * waking up in the next launch is a source of intermittent boot crashes. */
+    SDL_Thread *threads[HTTP_MAX];
+    int n = http_take(threads);
+    for (int i = 0; i < n; i++) SDL_WaitThread(threads[i], NULL);
+    /* Badge threads also call http(): join them before curl goes away. */
+    for (int i = 0; i < badge_thread_count; i++) SDL_WaitThread(badge_threads[i], NULL);
+    SDL_free(badge_threads);
+    badge_threads = NULL, badge_thread_count = badge_thread_cap = 0;
+    /* Matched teardown for the sockets/curl global state: process exit used to
+     * mask this, but an NRO relaunch reuses the process image. */
+    if (curl_up) { curl_global_cleanup(); curl_up = 0; }
+#ifdef __SWITCH2__
+    if (sockets_up) { socketExit(); sockets_up = 0; }
+#endif
+    /* A relaunch reuses this process image: cheevos_init() creates a new mutex
+     * and client, so drop the old ones here instead of leaking them. */
+    for (int i = 0; i < badge_count; i++) SDL_free(badges[i]);
+    SDL_free(badges);
+    badges = NULL, badge_count = badge_cap = 0;
+    client = NULL;
+    SDL_SetAtomicInt(&state, CHEEVOS_LOGGED_OUT);
+    user[0] = 0;
+    if (lock) { SDL_DestroyMutex(lock); lock = NULL; }
 }
 
 void cheevos_frame(void) {

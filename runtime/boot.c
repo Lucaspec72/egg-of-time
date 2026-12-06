@@ -80,6 +80,10 @@ int rt_console_mac_missing(void) {
 }
 
 void rt_boot(CPU *cpu) {
+    /* A relaunched NRO can reuse its process image: clear all emulated memory
+     * before loading the ROM. Stale pointers here make the game's boot-time
+     * memory-clear loops run forever with no polls (video time freezes). */
+    memory_power_on();
     uint32_t arm9_off = rom32(0x20), arm9_entry = rom32(0x24), arm9_addr = rom32(0x28), arm9_size = rom32(0x2C);
     if ((uint64_t)arm9_off + arm9_size > rt_rom.size) rt_fatal(cpu, "ARM9 binary outside ROM");
     cheevos_reset(); /* powered on again: achievements watch the new run */
@@ -110,6 +114,7 @@ void rt_boot(CPU *cpu) {
     R[13] = 0x02FFFC80u; /* temporary stack; crt0 sets its own */
     rt_log("boot: ARM9 0x%x bytes at 0x%08x, entry 0x%08x", arm9_size, arm9_addr, arm9_entry);
     rt_ret_push(cpu, 0);
+    rt_log("nx2 boot: entry done at %u ms", (unsigned)SDL_GetTicks());
     if (getenv("EGG_SELFTEST")) rt_selftest(cpu);
     if (getenv("EGG_WATCH_WRITE")) rt_watch_word = (uint32_t)strtoul(getenv("EGG_WATCH_WRITE"), NULL, 16) & ~3u;
     RT_CALL_ADDR(arm9_entry, 0);

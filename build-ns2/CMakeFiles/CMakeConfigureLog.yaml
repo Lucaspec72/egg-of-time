@@ -1,0 +1,537 @@
+
+---
+events:
+  -
+    kind: "message-v1"
+    backtrace:
+      - "/usr/share/cmake-3.31/Modules/CMakeDetermineSystem.cmake:200 (message)"
+      - "CMakeLists.txt:2 (project)"
+    message: |
+      The target system is: NintendoSwitch - 1 - aarch64
+      The host system is: Linux - 5.15.153.1-microsoft-standard-WSL2 - x86_64
+  -
+    kind: "message-v1"
+    backtrace:
+      - "/usr/share/cmake-3.31/Modules/CMakeDetermineCompilerId.cmake:17 (message)"
+      - "/usr/share/cmake-3.31/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "/usr/share/cmake-3.31/Modules/CMakeDetermineCCompiler.cmake:123 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "CMakeLists.txt:2 (project)"
+    message: |
+      Compiling the C compiler identification source file "CMakeCCompilerId.c" succeeded.
+      Compiler: /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc 
+      Build flags: -mcpu=cortex-a78c+crypto;-mtp=soft;-fPIC;-ftls-model=local-exec;-O2;-ffunction-sections;-fdata-sections
+      Id flags:  
+      
+      The output was:
+      0
+      
+      
+      Compilation of the C compiler identification source "CMakeCCompilerId.c" produced "a.out"
+      
+      The C compiler identification is GNU, found in:
+        /work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/CMakeFiles/3.31.6/CompilerIdC/a.out
+      
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.31/Modules/CMakeDetermineCompilerABI.cmake:74 (try_compile)"
+      - "/usr/share/cmake-3.31/Modules/CMakeTestCCompiler.cmake:26 (CMAKE_DETERMINE_COMPILER_ABI)"
+      - "CMakeLists.txt:2 (project)"
+    checks:
+      - "Detecting C compiler ABI info"
+    directories:
+      source: "/work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/CMakeFiles/CMakeScratch/TryCompile-jXfFyg"
+      binary: "/work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/CMakeFiles/CMakeScratch/TryCompile-jXfFyg"
+    cmakeVariables:
+      CMAKE_C_FLAGS: "-mcpu=cortex-a78c+crypto -mtp=soft -fPIC -ftls-model=local-exec -O2 -ffunction-sections -fdata-sections -mcpu=cortex-a78c+crypto -mtp=soft -ftls-model=local-exec -ffunction-sections -fdata-sections -D__SWITCH__ -D__SWITCH2__"
+      CMAKE_C_FLAGS_DEBUG: "-g -Og -DDEBUG"
+      CMAKE_EXE_LINKER_FLAGS: "-L/opt/devkitpro/portlibs/switch2/lib -L/opt/devkitpro/libounce/lib -L/opt/devkitpro/portlibs/switch/lib -fPIE -specs=/opt/devkitpro/libounce/switch.specs -mcpu=cortex-a78c+crypto -mtp=soft -fPIC -ftls-model=local-exec -L/opt/devkitpro/portlibs/switch2/lib -L/opt/devkitpro/portlibs/switch/lib -L/opt/devkitpro/libounce/lib"
+      CMAKE_MODULE_PATH: "/opt/devkitpro/libounce/cmake;/opt/devkitpro/libounce/cmake;/opt/devkitpro/cmake;/opt/devkitpro/cmake"
+      CMAKE_POSITION_INDEPENDENT_CODE: "ON"
+      CMAKE_USER_MAKE_RULES_OVERRIDE: "/opt/devkitpro/cmake/dkp-rule-overrides.cmake"
+    buildResult:
+      variable: "CMAKE_C_ABI_COMPILED"
+      cached: true
+      stdout: |
+        Change Dir: '/work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/CMakeFiles/CMakeScratch/TryCompile-jXfFyg'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_92ec1
+        [1/2] /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc  -isystem /opt/devkitpro/libounce/include -isystem /opt/devkitpro/portlibs/switch2/include -mcpu=cortex-a78c+crypto -mtp=soft -fPIC -ftls-model=local-exec -O2 -ffunction-sections -fdata-sections -mcpu=cortex-a78c+crypto -mtp=soft -ftls-model=local-exec -ffunction-sections -fdata-sections -D__SWITCH__ -D__SWITCH2__  -g -O2 -DNDEBUG -fPIE   -v -o CMakeFiles/cmTC_92ec1.dir/CMakeCCompilerABI.o -c /usr/share/cmake-3.31/Modules/CMakeCCompilerABI.c
+        Using built-in specs.
+        COLLECT_GCC=/opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc
+        Target: aarch64-none-elf
+        Configured with: /home/davem/projects/devkitpro/tool-packages/devkita64/gcc/src/gcc-15.2.0/configure --target=aarch64-none-elf --build=x86_64-linux-gnu --host=x86_64-linux-gnu --prefix=/opt/devkitpro/devkitA64 --enable-languages=c,c++,objc,lto --with-gnu-as --with-gnu-ld --with-gcc --with-march=armv8 --enable-cxx-flags=-ffunction-sections --disable-libstdcxx-verbose --enable-poison-system-directories --enable-multilib --enable-threads --disable-win32-registry --disable-nls --disable-debug --disable-libmudflap --disable-libssp --disable-libgomp --disable-libstdcxx-pch --enable-libstdcxx-time --enable-libstdcxx-filesystem-ts --with-newlib=yes --with-native-system-header-dir=/include --with-sysroot=/opt/devkitpro/devkitA64/aarch64-none-elf --enable-lto --disable-tm-clone-registry --disable-__cxa_atexit --with-bugurl=https://devkitpro.org --with-pkgversion=devkitA64 --with-gmp=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-mpfr=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-mpc=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-isl=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-zstd=/opt/devkitpro/crosstools/x86_64-linux-gnu
+        Thread model: posix
+        Supported LTO compression algorithms: zlib zstd
+        gcc version 15.2.0 (devkitA64) 
+        COLLECT_GCC_OPTIONS='-isystem' '/opt/devkitpro/libounce/include' '-isystem' '/opt/devkitpro/portlibs/switch2/include' '-mtp=soft' '-ftls-model=local-exec' '-O2' '-mcpu=cortex-a78c+crypto' '-mtp=soft' '-ftls-model=local-exec' '-ffunction-sections' '-fdata-sections' '-D' '__SWITCH__' '-D' '__SWITCH2__' '-g' '-O2' '-D' 'NDEBUG' '-fPIE' '-v' '-o' 'CMakeFiles/cmTC_92ec1.dir/CMakeCCompilerABI.o' '-c' '-mlittle-endian' '-mabi=lp64' '-dumpdir' 'CMakeFiles/cmTC_92ec1.dir/'
+         /opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/cc1 -quiet -v -imultilib pic -D __SWITCH__ -D __SWITCH2__ -D NDEBUG -isystem /opt/devkitpro/libounce/include -isystem /opt/devkitpro/portlibs/switch2/include /usr/share/cmake-3.31/Modules/CMakeCCompilerABI.c -mno-fix-cortex-a53-835769 -mno-fix-cortex-a53-843419 -quiet -dumpdir CMakeFiles/cmTC_92ec1.dir/ -dumpbase CMakeCCompilerABI.c -dumpbase-ext .c -mtp=soft -mcpu=cortex-a78c+crypto -mtp=soft -mlittle-endian -mabi=lp64 -g -O2 -O2 -version -ftls-model=local-exec -ftls-model=local-exec -ffunction-sections -fdata-sections -fPIE -o /tmp/ccROF8EU.s
+        GNU C23 (devkitA64) version 15.2.0 (aarch64-none-elf)
+        	compiled by GNU C version 12.2.0, GMP version 6.2.1, MPFR version 4.1.0, MPC version 1.2.1, isl version isl-0.26-GMP
+        
+        GGC heuristics: --param ggc-min-expand=100 --param ggc-min-heapsize=131072
+        ignoring nonexistent directory "/opt/devkitpro/devkitA64/aarch64-none-elf/usr/local/include"
+        ignoring duplicate directory "/opt/devkitpro/devkitA64/aarch64-none-elf/include"
+        #include "..." search starts here:
+        #include <...> search starts here:
+         /opt/devkitpro/libounce/include
+         /opt/devkitpro/portlibs/switch2/include
+         /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include
+         /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include-fixed
+         /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/include
+        End of search list.
+        Compiler executable checksum: d9c4b36b131de21361f7932c64667a46
+        COLLECT_GCC_OPTIONS='-isystem' '/opt/devkitpro/libounce/include' '-isystem' '/opt/devkitpro/portlibs/switch2/include' '-mtp=soft' '-ftls-model=local-exec' '-O2' '-mcpu=cortex-a78c+crypto' '-mtp=soft' '-ftls-model=local-exec' '-ffunction-sections' '-fdata-sections' '-D' '__SWITCH__' '-D' '__SWITCH2__' '-g' '-O2' '-D' 'NDEBUG' '-fPIE' '-v' '-o' 'CMakeFiles/cmTC_92ec1.dir/CMakeCCompilerABI.o' '-c' '-mlittle-endian' '-mabi=lp64' '-dumpdir' 'CMakeFiles/cmTC_92ec1.dir/'
+         /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/bin/as -v --gdwarf-5 -EL -march=armv8.2-a+flagm+dotprod+crc+crypto+fp16+rcpc+ssbs+profile+pauth -mabi=lp64 -o CMakeFiles/cmTC_92ec1.dir/CMakeCCompilerABI.o /tmp/ccROF8EU.s
+        GNU assembler version 2.45.1 (aarch64-none-elf) using BFD version (GNU Binutils) 2.45.1
+        COMPILER_PATH=/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/bin/
+        LIBRARY_PATH=/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/pic/:/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/:/opt/devkitpro/devkitA64/aarch64-none-elf/lib/
+        COLLECT_GCC_OPTIONS='-isystem' '/opt/devkitpro/libounce/include' '-isystem' '/opt/devkitpro/portlibs/switch2/include' '-mtp=soft' '-ftls-model=local-exec' '-O2' '-mcpu=cortex-a78c+crypto' '-mtp=soft' '-ftls-model=local-exec' '-ffunction-sections' '-fdata-sections' '-D' '__SWITCH__' '-D' '__SWITCH2__' '-g' '-O2' '-D' 'NDEBUG' '-fPIE' '-v' '-o' 'CMakeFiles/cmTC_92ec1.dir/CMakeCCompilerABI.o' '-c' '-mlittle-endian' '-mabi=lp64' '-dumpdir' 'CMakeFiles/cmTC_92ec1.dir/CMakeCCompilerABI.'
+        [2/2] : && /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc -mcpu=cortex-a78c+crypto -mtp=soft -fPIC -ftls-model=local-exec -O2 -ffunction-sections -fdata-sections -mcpu=cortex-a78c+crypto -mtp=soft -ftls-model=local-exec -ffunction-sections -fdata-sections -D__SWITCH__ -D__SWITCH2__  -g -O2 -DNDEBUG -L/opt/devkitpro/portlibs/switch2/lib -L/opt/devkitpro/libounce/lib -L/opt/devkitpro/portlibs/switch/lib -fPIE -specs=/opt/devkitpro/libounce/switch.specs -mcpu=cortex-a78c+crypto -mtp=soft -fPIC -ftls-model=local-exec -L/opt/devkitpro/portlibs/switch2/lib -L/opt/devkitpro/portlibs/switch/lib -L/opt/devkitpro/libounce/lib -v CMakeFiles/cmTC_92ec1.dir/CMakeCCompilerABI.o -o cmTC_92ec1.elf  -lnx -lm && :
+        Using built-in specs.
+        Reading specs from /opt/devkitpro/libounce/switch.specs
+        COLLECT_GCC=/opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc
+        COLLECT_LTO_WRAPPER=/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/lto-wrapper
+        Target: aarch64-none-elf
+        Configured with: /home/davem/projects/devkitpro/tool-packages/devkita64/gcc/src/gcc-15.2.0/configure --target=aarch64-none-elf --build=x86_64-linux-gnu --host=x86_64-linux-gnu --prefix=/opt/devkitpro/devkitA64 --enable-languages=c,c++,objc,lto --with-gnu-as --with-gnu-ld --with-gcc --with-march=armv8 --enable-cxx-flags=-ffunction-sections --disable-libstdcxx-verbose --enable-poison-system-directories --enable-multilib --enable-threads --disable-win32-registry --disable-nls --disable-debug --disable-libmudflap --disable-libssp --disable-libgomp --disable-libstdcxx-pch --enable-libstdcxx-time --enable-libstdcxx-filesystem-ts --with-newlib=yes --with-native-system-header-dir=/include --with-sysroot=/opt/devkitpro/devkitA64/aarch64-none-elf --enable-lto --disable-tm-clone-registry --disable-__cxa_atexit --with-bugurl=https://devkitpro.org --with-pkgversion=devkitA64 --with-gmp=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-mpfr=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-mpc=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-isl=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-zstd=/opt/devkitpro/crosstools/x86_64-linux-gnu
+        Thread model: posix
+        Supported LTO compression algorithms: zlib zstd
+        gcc version 15.2.0 (devkitA64) 
+        COMPILER_PATH=/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/bin/
+        LIBRARY_PATH=/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/pic/:/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/:/opt/devkitpro/devkitA64/aarch64-none-elf/lib/
+        COLLECT_GCC_OPTIONS='-mtp=soft' '-ftls-model=local-exec' '-O2' '-mtp=soft' '-ftls-model=local-exec' '-ffunction-sections' '-fdata-sections' '-D' '__SWITCH__' '-D' '__SWITCH2__' '-g' '-O2' '-D' 'NDEBUG' '-L/opt/devkitpro/portlibs/switch2/lib' '-L/opt/devkitpro/libounce/lib' '-L/opt/devkitpro/portlibs/switch/lib' '-specs=/opt/devkitpro/libounce/switch.specs' '-mcpu=cortex-a78c+crypto' '-mtp=soft' '-fPIC' '-ftls-model=local-exec' '-L/opt/devkitpro/portlibs/switch2/lib' '-L/opt/devkitpro/portlibs/switch/lib' '-L/opt/devkitpro/libounce/lib' '-v' '-o' 'cmTC_92ec1.elf' '-mlittle-endian' '-mabi=lp64' '-dumpdir' 'cmTC_92ec1.elf.'
+         /opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/collect2 -plugin /opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/liblto_plugin.so -plugin-opt=/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/lto-wrapper -plugin-opt=-fresolution=/tmp/ccTDYUuv.res -plugin-opt=-pass-through=-lgcc -plugin-opt=-pass-through=-lg -plugin-opt=-pass-through=-lc -plugin-opt=-pass-through=-lsysbase --sysroot=/opt/devkitpro/devkitA64/aarch64-none-elf -EL -X -maarch64elf -T /opt/devkitpro/libounce/switch.ld -pie --no-dynamic-linker --spare-dynamic-tags=0 --gc-sections -z text -z now -z nodynamic-undefined-weak -z pack-relative-relocs --build-id=sha1 --nx-module-name -o cmTC_92ec1.elf /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crti.o /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtbegin.o --require-defined=main -L/opt/devkitpro/portlibs/switch2/lib -L/opt/devkitpro/libounce/lib -L/opt/devkitpro/portlibs/switch/lib -L/opt/devkitpro/portlibs/switch2/lib -L/opt/devkitpro/portlibs/switch/lib -L/opt/devkitpro/libounce/lib -L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic -L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/pic -L/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic -L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0 -L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib -L/opt/devkitpro/devkitA64/aarch64-none-elf/lib CMakeFiles/cmTC_92ec1.dir/CMakeCCompilerABI.o -lnx -lm --start-group -lgcc -lg -lc -lsysbase --end-group /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtend.o /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtn.o
+        COLLECT_GCC_OPTIONS='-mtp=soft' '-ftls-model=local-exec' '-O2' '-mtp=soft' '-ftls-model=local-exec' '-ffunction-sections' '-fdata-sections' '-D' '__SWITCH__' '-D' '__SWITCH2__' '-g' '-O2' '-D' 'NDEBUG' '-L/opt/devkitpro/portlibs/switch2/lib' '-L/opt/devkitpro/libounce/lib' '-L/opt/devkitpro/portlibs/switch/lib' '-specs=/opt/devkitpro/libounce/switch.specs' '-mcpu=cortex-a78c+crypto' '-mtp=soft' '-fPIC' '-ftls-model=local-exec' '-L/opt/devkitpro/portlibs/switch2/lib' '-L/opt/devkitpro/portlibs/switch/lib' '-L/opt/devkitpro/libounce/lib' '-v' '-o' 'cmTC_92ec1.elf' '-mlittle-endian' '-mabi=lp64' '-dumpdir' 'cmTC_92ec1.elf.'
+        
+      exitCode: 0
+  -
+    kind: "message-v1"
+    backtrace:
+      - "/usr/share/cmake-3.31/Modules/CMakeDetermineCompilerABI.cmake:182 (message)"
+      - "/usr/share/cmake-3.31/Modules/CMakeTestCCompiler.cmake:26 (CMAKE_DETERMINE_COMPILER_ABI)"
+      - "CMakeLists.txt:2 (project)"
+    message: |
+      Parsed C implicit include dir info: rv=done
+        found start of include info
+        found start of implicit include info
+          add: [/opt/devkitpro/libounce/include]
+          add: [/opt/devkitpro/portlibs/switch2/include]
+          add: [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include]
+          add: [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include-fixed]
+          add: [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/include]
+        end of search list found
+        collapse include dir [/opt/devkitpro/libounce/include] ==> [/opt/devkitpro/libounce/include]
+        collapse include dir [/opt/devkitpro/portlibs/switch2/include] ==> [/opt/devkitpro/portlibs/switch2/include]
+        collapse include dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include] ==> [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include]
+        collapse include dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include-fixed] ==> [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include-fixed]
+        collapse include dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/include] ==> [/opt/devkitpro/devkitA64/aarch64-none-elf/include]
+        implicit include dirs: [/opt/devkitpro/libounce/include;/opt/devkitpro/portlibs/switch2/include;/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include;/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include-fixed;/opt/devkitpro/devkitA64/aarch64-none-elf/include]
+      
+      
+  -
+    kind: "message-v1"
+    backtrace:
+      - "/usr/share/cmake-3.31/Modules/CMakeDetermineCompilerABI.cmake:218 (message)"
+      - "/usr/share/cmake-3.31/Modules/CMakeTestCCompiler.cmake:26 (CMAKE_DETERMINE_COMPILER_ABI)"
+      - "CMakeLists.txt:2 (project)"
+    message: |
+      Parsed C implicit link information:
+        link line regex: [^( *|.*[/\\])(ld[0-9]*(\\.[a-z]+)?|CMAKE_LINK_STARTFILE-NOTFOUND|([^/\\]+-)?ld|collect2)[^/\\]*( |$)]
+        linker tool regex: [^[ 	]*(->|")?[ 	]*(([^"]*[/\\])?(ld[0-9]*(\\.[a-z]+)?))("|,| |$)]
+        ignore line: [Change Dir: '/work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/CMakeFiles/CMakeScratch/TryCompile-jXfFyg']
+        ignore line: []
+        ignore line: [Run Build Command(s): /usr/bin/ninja -v cmTC_92ec1]
+        ignore line: [[1/2] /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc  -isystem /opt/devkitpro/libounce/include -isystem /opt/devkitpro/portlibs/switch2/include -mcpu=cortex-a78c+crypto -mtp=soft -fPIC -ftls-model=local-exec -O2 -ffunction-sections -fdata-sections -mcpu=cortex-a78c+crypto -mtp=soft -ftls-model=local-exec -ffunction-sections -fdata-sections -D__SWITCH__ -D__SWITCH2__  -g -O2 -DNDEBUG -fPIE   -v -o CMakeFiles/cmTC_92ec1.dir/CMakeCCompilerABI.o -c /usr/share/cmake-3.31/Modules/CMakeCCompilerABI.c]
+        ignore line: [Using built-in specs.]
+        ignore line: [COLLECT_GCC=/opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc]
+        ignore line: [Target: aarch64-none-elf]
+        ignore line: [Configured with: /home/davem/projects/devkitpro/tool-packages/devkita64/gcc/src/gcc-15.2.0/configure --target=aarch64-none-elf --build=x86_64-linux-gnu --host=x86_64-linux-gnu --prefix=/opt/devkitpro/devkitA64 --enable-languages=c,c++,objc,lto --with-gnu-as --with-gnu-ld --with-gcc --with-march=armv8 --enable-cxx-flags=-ffunction-sections --disable-libstdcxx-verbose --enable-poison-system-directories --enable-multilib --enable-threads --disable-win32-registry --disable-nls --disable-debug --disable-libmudflap --disable-libssp --disable-libgomp --disable-libstdcxx-pch --enable-libstdcxx-time --enable-libstdcxx-filesystem-ts --with-newlib=yes --with-native-system-header-dir=/include --with-sysroot=/opt/devkitpro/devkitA64/aarch64-none-elf --enable-lto --disable-tm-clone-registry --disable-__cxa_atexit --with-bugurl=https://devkitpro.org --with-pkgversion=devkitA64 --with-gmp=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-mpfr=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-mpc=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-isl=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-zstd=/opt/devkitpro/crosstools/x86_64-linux-gnu]
+        ignore line: [Thread model: posix]
+        ignore line: [Supported LTO compression algorithms: zlib zstd]
+        ignore line: [gcc version 15.2.0 (devkitA64) ]
+        ignore line: [COLLECT_GCC_OPTIONS='-isystem' '/opt/devkitpro/libounce/include' '-isystem' '/opt/devkitpro/portlibs/switch2/include' '-mtp=soft' '-ftls-model=local-exec' '-O2' '-mcpu=cortex-a78c+crypto' '-mtp=soft' '-ftls-model=local-exec' '-ffunction-sections' '-fdata-sections' '-D' '__SWITCH__' '-D' '__SWITCH2__' '-g' '-O2' '-D' 'NDEBUG' '-fPIE' '-v' '-o' 'CMakeFiles/cmTC_92ec1.dir/CMakeCCompilerABI.o' '-c' '-mlittle-endian' '-mabi=lp64' '-dumpdir' 'CMakeFiles/cmTC_92ec1.dir/']
+        ignore line: [ /opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/cc1 -quiet -v -imultilib pic -D __SWITCH__ -D __SWITCH2__ -D NDEBUG -isystem /opt/devkitpro/libounce/include -isystem /opt/devkitpro/portlibs/switch2/include /usr/share/cmake-3.31/Modules/CMakeCCompilerABI.c -mno-fix-cortex-a53-835769 -mno-fix-cortex-a53-843419 -quiet -dumpdir CMakeFiles/cmTC_92ec1.dir/ -dumpbase CMakeCCompilerABI.c -dumpbase-ext .c -mtp=soft -mcpu=cortex-a78c+crypto -mtp=soft -mlittle-endian -mabi=lp64 -g -O2 -O2 -version -ftls-model=local-exec -ftls-model=local-exec -ffunction-sections -fdata-sections -fPIE -o /tmp/ccROF8EU.s]
+        ignore line: [GNU C23 (devkitA64) version 15.2.0 (aarch64-none-elf)]
+        ignore line: [	compiled by GNU C version 12.2.0  GMP version 6.2.1  MPFR version 4.1.0  MPC version 1.2.1  isl version isl-0.26-GMP]
+        ignore line: []
+        ignore line: [GGC heuristics: --param ggc-min-expand=100 --param ggc-min-heapsize=131072]
+        ignore line: [ignoring nonexistent directory "/opt/devkitpro/devkitA64/aarch64-none-elf/usr/local/include"]
+        ignore line: [ignoring duplicate directory "/opt/devkitpro/devkitA64/aarch64-none-elf/include"]
+        ignore line: [#include "..." search starts here:]
+        ignore line: [#include <...> search starts here:]
+        ignore line: [ /opt/devkitpro/libounce/include]
+        ignore line: [ /opt/devkitpro/portlibs/switch2/include]
+        ignore line: [ /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include]
+        ignore line: [ /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include-fixed]
+        ignore line: [ /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/include]
+        ignore line: [End of search list.]
+        ignore line: [Compiler executable checksum: d9c4b36b131de21361f7932c64667a46]
+        ignore line: [COLLECT_GCC_OPTIONS='-isystem' '/opt/devkitpro/libounce/include' '-isystem' '/opt/devkitpro/portlibs/switch2/include' '-mtp=soft' '-ftls-model=local-exec' '-O2' '-mcpu=cortex-a78c+crypto' '-mtp=soft' '-ftls-model=local-exec' '-ffunction-sections' '-fdata-sections' '-D' '__SWITCH__' '-D' '__SWITCH2__' '-g' '-O2' '-D' 'NDEBUG' '-fPIE' '-v' '-o' 'CMakeFiles/cmTC_92ec1.dir/CMakeCCompilerABI.o' '-c' '-mlittle-endian' '-mabi=lp64' '-dumpdir' 'CMakeFiles/cmTC_92ec1.dir/']
+        ignore line: [ /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/bin/as -v --gdwarf-5 -EL -march=armv8.2-a+flagm+dotprod+crc+crypto+fp16+rcpc+ssbs+profile+pauth -mabi=lp64 -o CMakeFiles/cmTC_92ec1.dir/CMakeCCompilerABI.o /tmp/ccROF8EU.s]
+        ignore line: [GNU assembler version 2.45.1 (aarch64-none-elf) using BFD version (GNU Binutils) 2.45.1]
+        ignore line: [COMPILER_PATH=/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/bin/]
+        ignore line: [LIBRARY_PATH=/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/pic/:/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/:/opt/devkitpro/devkitA64/aarch64-none-elf/lib/]
+        ignore line: [COLLECT_GCC_OPTIONS='-isystem' '/opt/devkitpro/libounce/include' '-isystem' '/opt/devkitpro/portlibs/switch2/include' '-mtp=soft' '-ftls-model=local-exec' '-O2' '-mcpu=cortex-a78c+crypto' '-mtp=soft' '-ftls-model=local-exec' '-ffunction-sections' '-fdata-sections' '-D' '__SWITCH__' '-D' '__SWITCH2__' '-g' '-O2' '-D' 'NDEBUG' '-fPIE' '-v' '-o' 'CMakeFiles/cmTC_92ec1.dir/CMakeCCompilerABI.o' '-c' '-mlittle-endian' '-mabi=lp64' '-dumpdir' 'CMakeFiles/cmTC_92ec1.dir/CMakeCCompilerABI.']
+        ignore line: [[2/2] : && /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc -mcpu=cortex-a78c+crypto -mtp=soft -fPIC -ftls-model=local-exec -O2 -ffunction-sections -fdata-sections -mcpu=cortex-a78c+crypto -mtp=soft -ftls-model=local-exec -ffunction-sections -fdata-sections -D__SWITCH__ -D__SWITCH2__  -g -O2 -DNDEBUG -L/opt/devkitpro/portlibs/switch2/lib -L/opt/devkitpro/libounce/lib -L/opt/devkitpro/portlibs/switch/lib -fPIE -specs=/opt/devkitpro/libounce/switch.specs -mcpu=cortex-a78c+crypto -mtp=soft -fPIC -ftls-model=local-exec -L/opt/devkitpro/portlibs/switch2/lib -L/opt/devkitpro/portlibs/switch/lib -L/opt/devkitpro/libounce/lib -v CMakeFiles/cmTC_92ec1.dir/CMakeCCompilerABI.o -o cmTC_92ec1.elf  -lnx -lm && :]
+        ignore line: [Using built-in specs.]
+        ignore line: [Reading specs from /opt/devkitpro/libounce/switch.specs]
+        ignore line: [COLLECT_GCC=/opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc]
+        ignore line: [COLLECT_LTO_WRAPPER=/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/lto-wrapper]
+        ignore line: [Target: aarch64-none-elf]
+        ignore line: [Configured with: /home/davem/projects/devkitpro/tool-packages/devkita64/gcc/src/gcc-15.2.0/configure --target=aarch64-none-elf --build=x86_64-linux-gnu --host=x86_64-linux-gnu --prefix=/opt/devkitpro/devkitA64 --enable-languages=c,c++,objc,lto --with-gnu-as --with-gnu-ld --with-gcc --with-march=armv8 --enable-cxx-flags=-ffunction-sections --disable-libstdcxx-verbose --enable-poison-system-directories --enable-multilib --enable-threads --disable-win32-registry --disable-nls --disable-debug --disable-libmudflap --disable-libssp --disable-libgomp --disable-libstdcxx-pch --enable-libstdcxx-time --enable-libstdcxx-filesystem-ts --with-newlib=yes --with-native-system-header-dir=/include --with-sysroot=/opt/devkitpro/devkitA64/aarch64-none-elf --enable-lto --disable-tm-clone-registry --disable-__cxa_atexit --with-bugurl=https://devkitpro.org --with-pkgversion=devkitA64 --with-gmp=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-mpfr=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-mpc=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-isl=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-zstd=/opt/devkitpro/crosstools/x86_64-linux-gnu]
+        ignore line: [Thread model: posix]
+        ignore line: [Supported LTO compression algorithms: zlib zstd]
+        ignore line: [gcc version 15.2.0 (devkitA64) ]
+        ignore line: [COMPILER_PATH=/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/bin/]
+        ignore line: [LIBRARY_PATH=/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/pic/:/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/:/opt/devkitpro/devkitA64/aarch64-none-elf/lib/]
+        ignore line: [COLLECT_GCC_OPTIONS='-mtp=soft' '-ftls-model=local-exec' '-O2' '-mtp=soft' '-ftls-model=local-exec' '-ffunction-sections' '-fdata-sections' '-D' '__SWITCH__' '-D' '__SWITCH2__' '-g' '-O2' '-D' 'NDEBUG' '-L/opt/devkitpro/portlibs/switch2/lib' '-L/opt/devkitpro/libounce/lib' '-L/opt/devkitpro/portlibs/switch/lib' '-specs=/opt/devkitpro/libounce/switch.specs' '-mcpu=cortex-a78c+crypto' '-mtp=soft' '-fPIC' '-ftls-model=local-exec' '-L/opt/devkitpro/portlibs/switch2/lib' '-L/opt/devkitpro/portlibs/switch/lib' '-L/opt/devkitpro/libounce/lib' '-v' '-o' 'cmTC_92ec1.elf' '-mlittle-endian' '-mabi=lp64' '-dumpdir' 'cmTC_92ec1.elf.']
+        link line: [ /opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/collect2 -plugin /opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/liblto_plugin.so -plugin-opt=/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/lto-wrapper -plugin-opt=-fresolution=/tmp/ccTDYUuv.res -plugin-opt=-pass-through=-lgcc -plugin-opt=-pass-through=-lg -plugin-opt=-pass-through=-lc -plugin-opt=-pass-through=-lsysbase --sysroot=/opt/devkitpro/devkitA64/aarch64-none-elf -EL -X -maarch64elf -T /opt/devkitpro/libounce/switch.ld -pie --no-dynamic-linker --spare-dynamic-tags=0 --gc-sections -z text -z now -z nodynamic-undefined-weak -z pack-relative-relocs --build-id=sha1 --nx-module-name -o cmTC_92ec1.elf /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crti.o /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtbegin.o --require-defined=main -L/opt/devkitpro/portlibs/switch2/lib -L/opt/devkitpro/libounce/lib -L/opt/devkitpro/portlibs/switch/lib -L/opt/devkitpro/portlibs/switch2/lib -L/opt/devkitpro/portlibs/switch/lib -L/opt/devkitpro/libounce/lib -L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic -L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/pic -L/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic -L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0 -L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib -L/opt/devkitpro/devkitA64/aarch64-none-elf/lib CMakeFiles/cmTC_92ec1.dir/CMakeCCompilerABI.o -lnx -lm --start-group -lgcc -lg -lc -lsysbase --end-group /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtend.o /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtn.o]
+          arg [/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/collect2] ==> ignore
+          arg [-plugin] ==> ignore
+          arg [/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/liblto_plugin.so] ==> ignore
+          arg [-plugin-opt=/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/lto-wrapper] ==> ignore
+          arg [-plugin-opt=-fresolution=/tmp/ccTDYUuv.res] ==> ignore
+          arg [-plugin-opt=-pass-through=-lgcc] ==> ignore
+          arg [-plugin-opt=-pass-through=-lg] ==> ignore
+          arg [-plugin-opt=-pass-through=-lc] ==> ignore
+          arg [-plugin-opt=-pass-through=-lsysbase] ==> ignore
+          arg [--sysroot=/opt/devkitpro/devkitA64/aarch64-none-elf] ==> ignore
+          arg [-EL] ==> ignore
+          arg [-X] ==> ignore
+          arg [-maarch64elf] ==> ignore
+          arg [-T] ==> ignore
+          arg [/opt/devkitpro/libounce/switch.ld] ==> ignore
+          arg [-pie] ==> ignore
+          arg [--no-dynamic-linker] ==> ignore
+          arg [--spare-dynamic-tags=0] ==> ignore
+          arg [--gc-sections] ==> ignore
+          arg [-ztext] ==> ignore
+          arg [-znow] ==> ignore
+          arg [-znodynamic-undefined-weak] ==> ignore
+          arg [-zpack-relative-relocs] ==> ignore
+          arg [--build-id=sha1] ==> ignore
+          arg [--nx-module-name] ==> ignore
+          arg [-o] ==> ignore
+          arg [cmTC_92ec1.elf] ==> ignore
+          arg [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crti.o] ==> obj [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crti.o]
+          arg [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtbegin.o] ==> obj [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtbegin.o]
+          arg [--require-defined=main] ==> ignore
+          arg [-L/opt/devkitpro/portlibs/switch2/lib] ==> dir [/opt/devkitpro/portlibs/switch2/lib]
+          arg [-L/opt/devkitpro/libounce/lib] ==> dir [/opt/devkitpro/libounce/lib]
+          arg [-L/opt/devkitpro/portlibs/switch/lib] ==> dir [/opt/devkitpro/portlibs/switch/lib]
+          arg [-L/opt/devkitpro/portlibs/switch2/lib] ==> dir [/opt/devkitpro/portlibs/switch2/lib]
+          arg [-L/opt/devkitpro/portlibs/switch/lib] ==> dir [/opt/devkitpro/portlibs/switch/lib]
+          arg [-L/opt/devkitpro/libounce/lib] ==> dir [/opt/devkitpro/libounce/lib]
+          arg [-L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic] ==> dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic]
+          arg [-L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/pic] ==> dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/pic]
+          arg [-L/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic] ==> dir [/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic]
+          arg [-L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0] ==> dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0]
+          arg [-L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib] ==> dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib]
+          arg [-L/opt/devkitpro/devkitA64/aarch64-none-elf/lib] ==> dir [/opt/devkitpro/devkitA64/aarch64-none-elf/lib]
+          arg [CMakeFiles/cmTC_92ec1.dir/CMakeCCompilerABI.o] ==> ignore
+          arg [-lnx] ==> lib [nx]
+          arg [-lm] ==> lib [m]
+          arg [--start-group] ==> ignore
+          arg [-lgcc] ==> lib [gcc]
+          arg [-lg] ==> lib [g]
+          arg [-lc] ==> lib [c]
+          arg [-lsysbase] ==> lib [sysbase]
+          arg [--end-group] ==> ignore
+          arg [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtend.o] ==> obj [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtend.o]
+          arg [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtn.o] ==> obj [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtn.o]
+        ignore line: [COLLECT_GCC_OPTIONS='-mtp=soft' '-ftls-model=local-exec' '-O2' '-mtp=soft' '-ftls-model=local-exec' '-ffunction-sections' '-fdata-sections' '-D' '__SWITCH__' '-D' '__SWITCH2__' '-g' '-O2' '-D' 'NDEBUG' '-L/opt/devkitpro/portlibs/switch2/lib' '-L/opt/devkitpro/libounce/lib' '-L/opt/devkitpro/portlibs/switch/lib' '-specs=/opt/devkitpro/libounce/switch.specs' '-mcpu=cortex-a78c+crypto' '-mtp=soft' '-fPIC' '-ftls-model=local-exec' '-L/opt/devkitpro/portlibs/switch2/lib' '-L/opt/devkitpro/portlibs/switch/lib' '-L/opt/devkitpro/libounce/lib' '-v' '-o' 'cmTC_92ec1.elf' '-mlittle-endian' '-mabi=lp64' '-dumpdir' 'cmTC_92ec1.elf.']
+        ignore line: []
+        ignore line: []
+        collapse library dir [/opt/devkitpro/portlibs/switch2/lib] ==> [/opt/devkitpro/portlibs/switch2/lib]
+        collapse library dir [/opt/devkitpro/libounce/lib] ==> [/opt/devkitpro/libounce/lib]
+        collapse library dir [/opt/devkitpro/portlibs/switch/lib] ==> [/opt/devkitpro/portlibs/switch/lib]
+        collapse library dir [/opt/devkitpro/portlibs/switch2/lib] ==> [/opt/devkitpro/portlibs/switch2/lib]
+        collapse library dir [/opt/devkitpro/portlibs/switch/lib] ==> [/opt/devkitpro/portlibs/switch/lib]
+        collapse library dir [/opt/devkitpro/libounce/lib] ==> [/opt/devkitpro/libounce/lib]
+        collapse library dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic] ==> [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic]
+        collapse library dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/pic] ==> [/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic]
+        collapse library dir [/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic] ==> [/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic]
+        collapse library dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0] ==> [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0]
+        collapse library dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib] ==> [/opt/devkitpro/devkitA64/aarch64-none-elf/lib]
+        collapse library dir [/opt/devkitpro/devkitA64/aarch64-none-elf/lib] ==> [/opt/devkitpro/devkitA64/aarch64-none-elf/lib]
+        implicit libs: [nx;m;gcc;g;c;sysbase]
+        implicit objs: [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crti.o;/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtbegin.o;/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtend.o;/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtn.o]
+        implicit dirs: [/opt/devkitpro/portlibs/switch2/lib;/opt/devkitpro/libounce/lib;/opt/devkitpro/portlibs/switch/lib;/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic;/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic;/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0;/opt/devkitpro/devkitA64/aarch64-none-elf/lib]
+        implicit fwks: []
+      
+      
+...
+
+---
+events:
+  -
+    kind: "message-v1"
+    backtrace:
+      - "/usr/share/cmake-3.31/Modules/CMakeDetermineCompilerId.cmake:17 (message)"
+      - "/usr/share/cmake-3.31/Modules/CMakeDetermineCompilerId.cmake:64 (__determine_compiler_id_test)"
+      - "/usr/share/cmake-3.31/Modules/CMakeDetermineCXXCompiler.cmake:126 (CMAKE_DETERMINE_COMPILER_ID)"
+      - "/work/Chrono Trigger EoT NX2/cmake/ns2_inject.cmake:11 (enable_language)"
+      - "CMakeLists.txt:2 (project)"
+    message: |
+      Compiling the CXX compiler identification source file "CMakeCXXCompilerId.cpp" succeeded.
+      Compiler: /opt/devkitpro/devkitA64/bin/aarch64-none-elf-g++ 
+      Build flags: -mcpu=cortex-a78c+crypto;-mtp=soft;-fPIC;-ftls-model=local-exec;-O2;-ffunction-sections;-fdata-sections
+      Id flags:  
+      
+      The output was:
+      0
+      
+      
+      Compilation of the CXX compiler identification source "CMakeCXXCompilerId.cpp" produced "a.out"
+      
+      The CXX compiler identification is GNU, found in:
+        /work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/CMakeFiles/3.31.6/CompilerIdCXX/a.out
+      
+  -
+    kind: "try_compile-v1"
+    backtrace:
+      - "/usr/share/cmake-3.31/Modules/CMakeDetermineCompilerABI.cmake:74 (try_compile)"
+      - "/usr/share/cmake-3.31/Modules/CMakeTestCXXCompiler.cmake:26 (CMAKE_DETERMINE_COMPILER_ABI)"
+      - "/work/Chrono Trigger EoT NX2/cmake/ns2_inject.cmake:11 (enable_language)"
+      - "CMakeLists.txt:2 (project)"
+    checks:
+      - "Detecting CXX compiler ABI info"
+    directories:
+      source: "/work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/CMakeFiles/CMakeScratch/TryCompile-10l31h"
+      binary: "/work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/CMakeFiles/CMakeScratch/TryCompile-10l31h"
+    cmakeVariables:
+      CMAKE_CXX_FLAGS: "-mcpu=cortex-a78c+crypto -mtp=soft -fPIC -ftls-model=local-exec -O2 -ffunction-sections -fdata-sections -mcpu=cortex-a78c+crypto -mtp=soft -ftls-model=local-exec -ffunction-sections -fdata-sections -D__SWITCH__ -D__SWITCH2__"
+      CMAKE_CXX_FLAGS_DEBUG: "-g -Og -DDEBUG"
+      CMAKE_CXX_SCAN_FOR_MODULES: "OFF"
+      CMAKE_EXE_LINKER_FLAGS: "-L/opt/devkitpro/portlibs/switch2/lib -L/opt/devkitpro/libounce/lib -L/opt/devkitpro/portlibs/switch/lib -fPIE -specs=/opt/devkitpro/libounce/switch.specs -mcpu=cortex-a78c+crypto -mtp=soft -fPIC -ftls-model=local-exec -L/opt/devkitpro/portlibs/switch2/lib -L/opt/devkitpro/portlibs/switch/lib -L/opt/devkitpro/libounce/lib"
+      CMAKE_MODULE_PATH: "/opt/devkitpro/libounce/cmake;/opt/devkitpro/cmake"
+      CMAKE_POSITION_INDEPENDENT_CODE: "ON"
+      CMAKE_USER_MAKE_RULES_OVERRIDE: "/opt/devkitpro/cmake/dkp-rule-overrides.cmake"
+      OUNCE_SHARED: "OFF"
+    buildResult:
+      variable: "CMAKE_CXX_ABI_COMPILED"
+      cached: true
+      stdout: |
+        Change Dir: '/work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/CMakeFiles/CMakeScratch/TryCompile-10l31h'
+        
+        Run Build Command(s): /usr/bin/ninja -v cmTC_eec41
+        [1/2] /opt/devkitpro/devkitA64/bin/aarch64-none-elf-g++  -isystem /opt/devkitpro/libounce/include -isystem /opt/devkitpro/portlibs/switch2/include -mcpu=cortex-a78c+crypto -mtp=soft -fPIC -ftls-model=local-exec -O2 -ffunction-sections -fdata-sections -mcpu=cortex-a78c+crypto -mtp=soft -ftls-model=local-exec -ffunction-sections -fdata-sections -D__SWITCH__ -D__SWITCH2__  -g -O2 -DNDEBUG -fPIE   -v -o CMakeFiles/cmTC_eec41.dir/CMakeCXXCompilerABI.o -c /usr/share/cmake-3.31/Modules/CMakeCXXCompilerABI.cpp
+        Using built-in specs.
+        COLLECT_GCC=/opt/devkitpro/devkitA64/bin/aarch64-none-elf-g++
+        Target: aarch64-none-elf
+        Configured with: /home/davem/projects/devkitpro/tool-packages/devkita64/gcc/src/gcc-15.2.0/configure --target=aarch64-none-elf --build=x86_64-linux-gnu --host=x86_64-linux-gnu --prefix=/opt/devkitpro/devkitA64 --enable-languages=c,c++,objc,lto --with-gnu-as --with-gnu-ld --with-gcc --with-march=armv8 --enable-cxx-flags=-ffunction-sections --disable-libstdcxx-verbose --enable-poison-system-directories --enable-multilib --enable-threads --disable-win32-registry --disable-nls --disable-debug --disable-libmudflap --disable-libssp --disable-libgomp --disable-libstdcxx-pch --enable-libstdcxx-time --enable-libstdcxx-filesystem-ts --with-newlib=yes --with-native-system-header-dir=/include --with-sysroot=/opt/devkitpro/devkitA64/aarch64-none-elf --enable-lto --disable-tm-clone-registry --disable-__cxa_atexit --with-bugurl=https://devkitpro.org --with-pkgversion=devkitA64 --with-gmp=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-mpfr=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-mpc=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-isl=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-zstd=/opt/devkitpro/crosstools/x86_64-linux-gnu
+        Thread model: posix
+        Supported LTO compression algorithms: zlib zstd
+        gcc version 15.2.0 (devkitA64) 
+        COLLECT_GCC_OPTIONS='-isystem' '/opt/devkitpro/libounce/include' '-isystem' '/opt/devkitpro/portlibs/switch2/include' '-mtp=soft' '-ftls-model=local-exec' '-O2' '-mcpu=cortex-a78c+crypto' '-mtp=soft' '-ftls-model=local-exec' '-ffunction-sections' '-fdata-sections' '-D' '__SWITCH__' '-D' '__SWITCH2__' '-g' '-O2' '-D' 'NDEBUG' '-fPIE' '-v' '-o' 'CMakeFiles/cmTC_eec41.dir/CMakeCXXCompilerABI.o' '-c' '-mlittle-endian' '-mabi=lp64' '-dumpdir' 'CMakeFiles/cmTC_eec41.dir/'
+         /opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/cc1plus -quiet -v -imultilib pic -D __SWITCH__ -D __SWITCH2__ -D NDEBUG -isystem /opt/devkitpro/libounce/include -isystem /opt/devkitpro/portlibs/switch2/include /usr/share/cmake-3.31/Modules/CMakeCXXCompilerABI.cpp -mno-fix-cortex-a53-835769 -mno-fix-cortex-a53-843419 -quiet -dumpdir CMakeFiles/cmTC_eec41.dir/ -dumpbase CMakeCXXCompilerABI.cpp -dumpbase-ext .cpp -mtp=soft -mcpu=cortex-a78c+crypto -mtp=soft -mlittle-endian -mabi=lp64 -g -O2 -O2 -version -ftls-model=local-exec -ftls-model=local-exec -ffunction-sections -fdata-sections -fPIE -mno-fix-cortex-a53-835769 -mno-fix-cortex-a53-843419 -o /tmp/ccyR2EvV.s
+        GNU C++17 (devkitA64) version 15.2.0 (aarch64-none-elf)
+        	compiled by GNU C version 12.2.0, GMP version 6.2.1, MPFR version 4.1.0, MPC version 1.2.1, isl version isl-0.26-GMP
+        
+        GGC heuristics: --param ggc-min-expand=100 --param ggc-min-heapsize=131072
+        ignoring nonexistent directory "/opt/devkitpro/devkitA64/aarch64-none-elf/usr/local/include"
+        ignoring duplicate directory "/opt/devkitpro/devkitA64/aarch64-none-elf/include"
+        #include "..." search starts here:
+        #include <...> search starts here:
+         /opt/devkitpro/libounce/include
+         /opt/devkitpro/portlibs/switch2/include
+         /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/include/c++/15.2.0
+         /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/include/c++/15.2.0/aarch64-none-elf/pic
+         /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/include/c++/15.2.0/backward
+         /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include
+         /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include-fixed
+         /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/include
+        End of search list.
+        Compiler executable checksum: 4985ed8874561bffb73677f192afa59e
+        COLLECT_GCC_OPTIONS='-isystem' '/opt/devkitpro/libounce/include' '-isystem' '/opt/devkitpro/portlibs/switch2/include' '-mtp=soft' '-ftls-model=local-exec' '-O2' '-mcpu=cortex-a78c+crypto' '-mtp=soft' '-ftls-model=local-exec' '-ffunction-sections' '-fdata-sections' '-D' '__SWITCH__' '-D' '__SWITCH2__' '-g' '-O2' '-D' 'NDEBUG' '-fPIE' '-v' '-o' 'CMakeFiles/cmTC_eec41.dir/CMakeCXXCompilerABI.o' '-c' '-mlittle-endian' '-mabi=lp64' '-dumpdir' 'CMakeFiles/cmTC_eec41.dir/'
+         /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/bin/as -v --gdwarf-5 -EL -march=armv8.2-a+flagm+dotprod+crc+crypto+fp16+rcpc+ssbs+profile+pauth -mabi=lp64 -o CMakeFiles/cmTC_eec41.dir/CMakeCXXCompilerABI.o /tmp/ccyR2EvV.s
+        GNU assembler version 2.45.1 (aarch64-none-elf) using BFD version (GNU Binutils) 2.45.1
+        COMPILER_PATH=/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/bin/
+        LIBRARY_PATH=/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/pic/:/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/:/opt/devkitpro/devkitA64/aarch64-none-elf/lib/
+        COLLECT_GCC_OPTIONS='-isystem' '/opt/devkitpro/libounce/include' '-isystem' '/opt/devkitpro/portlibs/switch2/include' '-mtp=soft' '-ftls-model=local-exec' '-O2' '-mcpu=cortex-a78c+crypto' '-mtp=soft' '-ftls-model=local-exec' '-ffunction-sections' '-fdata-sections' '-D' '__SWITCH__' '-D' '__SWITCH2__' '-g' '-O2' '-D' 'NDEBUG' '-fPIE' '-v' '-o' 'CMakeFiles/cmTC_eec41.dir/CMakeCXXCompilerABI.o' '-c' '-mlittle-endian' '-mabi=lp64' '-dumpdir' 'CMakeFiles/cmTC_eec41.dir/CMakeCXXCompilerABI.'
+        [2/2] : && /opt/devkitpro/devkitA64/bin/aarch64-none-elf-g++ -mcpu=cortex-a78c+crypto -mtp=soft -fPIC -ftls-model=local-exec -O2 -ffunction-sections -fdata-sections -mcpu=cortex-a78c+crypto -mtp=soft -ftls-model=local-exec -ffunction-sections -fdata-sections -D__SWITCH__ -D__SWITCH2__  -g -O2 -DNDEBUG -L/opt/devkitpro/portlibs/switch2/lib -L/opt/devkitpro/libounce/lib -L/opt/devkitpro/portlibs/switch/lib -fPIE -specs=/opt/devkitpro/libounce/switch.specs -mcpu=cortex-a78c+crypto -mtp=soft -fPIC -ftls-model=local-exec -L/opt/devkitpro/portlibs/switch2/lib -L/opt/devkitpro/portlibs/switch/lib -L/opt/devkitpro/libounce/lib -v CMakeFiles/cmTC_eec41.dir/CMakeCXXCompilerABI.o -o cmTC_eec41.elf  -lnx -lm && :
+        Using built-in specs.
+        Reading specs from /opt/devkitpro/libounce/switch.specs
+        COLLECT_GCC=/opt/devkitpro/devkitA64/bin/aarch64-none-elf-g++
+        COLLECT_LTO_WRAPPER=/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/lto-wrapper
+        Target: aarch64-none-elf
+        Configured with: /home/davem/projects/devkitpro/tool-packages/devkita64/gcc/src/gcc-15.2.0/configure --target=aarch64-none-elf --build=x86_64-linux-gnu --host=x86_64-linux-gnu --prefix=/opt/devkitpro/devkitA64 --enable-languages=c,c++,objc,lto --with-gnu-as --with-gnu-ld --with-gcc --with-march=armv8 --enable-cxx-flags=-ffunction-sections --disable-libstdcxx-verbose --enable-poison-system-directories --enable-multilib --enable-threads --disable-win32-registry --disable-nls --disable-debug --disable-libmudflap --disable-libssp --disable-libgomp --disable-libstdcxx-pch --enable-libstdcxx-time --enable-libstdcxx-filesystem-ts --with-newlib=yes --with-native-system-header-dir=/include --with-sysroot=/opt/devkitpro/devkitA64/aarch64-none-elf --enable-lto --disable-tm-clone-registry --disable-__cxa_atexit --with-bugurl=https://devkitpro.org --with-pkgversion=devkitA64 --with-gmp=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-mpfr=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-mpc=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-isl=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-zstd=/opt/devkitpro/crosstools/x86_64-linux-gnu
+        Thread model: posix
+        Supported LTO compression algorithms: zlib zstd
+        gcc version 15.2.0 (devkitA64) 
+        COMPILER_PATH=/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/bin/
+        LIBRARY_PATH=/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/pic/:/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/:/opt/devkitpro/devkitA64/aarch64-none-elf/lib/
+        COLLECT_GCC_OPTIONS='-mtp=soft' '-ftls-model=local-exec' '-O2' '-mtp=soft' '-ftls-model=local-exec' '-ffunction-sections' '-fdata-sections' '-D' '__SWITCH__' '-D' '__SWITCH2__' '-g' '-O2' '-D' 'NDEBUG' '-L/opt/devkitpro/portlibs/switch2/lib' '-L/opt/devkitpro/libounce/lib' '-L/opt/devkitpro/portlibs/switch/lib' '-specs=/opt/devkitpro/libounce/switch.specs' '-mcpu=cortex-a78c+crypto' '-mtp=soft' '-fPIC' '-ftls-model=local-exec' '-L/opt/devkitpro/portlibs/switch2/lib' '-L/opt/devkitpro/portlibs/switch/lib' '-L/opt/devkitpro/libounce/lib' '-v' '-o' 'cmTC_eec41.elf' '-mlittle-endian' '-mabi=lp64' '-dumpdir' 'cmTC_eec41.elf.'
+         /opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/collect2 -plugin /opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/liblto_plugin.so -plugin-opt=/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/lto-wrapper -plugin-opt=-fresolution=/tmp/ccfj8Z7r.res -plugin-opt=-pass-through=-lgcc -plugin-opt=-pass-through=-lg -plugin-opt=-pass-through=-lc -plugin-opt=-pass-through=-lsysbase --sysroot=/opt/devkitpro/devkitA64/aarch64-none-elf -EL -X -maarch64elf -T /opt/devkitpro/libounce/switch.ld -pie --no-dynamic-linker --spare-dynamic-tags=0 --gc-sections -z text -z now -z nodynamic-undefined-weak -z pack-relative-relocs --build-id=sha1 --nx-module-name -o cmTC_eec41.elf /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crti.o /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtbegin.o --require-defined=main -L/opt/devkitpro/portlibs/switch2/lib -L/opt/devkitpro/libounce/lib -L/opt/devkitpro/portlibs/switch/lib -L/opt/devkitpro/portlibs/switch2/lib -L/opt/devkitpro/portlibs/switch/lib -L/opt/devkitpro/libounce/lib -L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic -L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/pic -L/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic -L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0 -L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib -L/opt/devkitpro/devkitA64/aarch64-none-elf/lib CMakeFiles/cmTC_eec41.dir/CMakeCXXCompilerABI.o -lnx -lstdc++ -lm --start-group -lgcc -lg -lc -lsysbase --end-group /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtend.o /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtn.o
+        COLLECT_GCC_OPTIONS='-mtp=soft' '-ftls-model=local-exec' '-O2' '-mtp=soft' '-ftls-model=local-exec' '-ffunction-sections' '-fdata-sections' '-D' '__SWITCH__' '-D' '__SWITCH2__' '-g' '-O2' '-D' 'NDEBUG' '-L/opt/devkitpro/portlibs/switch2/lib' '-L/opt/devkitpro/libounce/lib' '-L/opt/devkitpro/portlibs/switch/lib' '-specs=/opt/devkitpro/libounce/switch.specs' '-mcpu=cortex-a78c+crypto' '-mtp=soft' '-fPIC' '-ftls-model=local-exec' '-L/opt/devkitpro/portlibs/switch2/lib' '-L/opt/devkitpro/portlibs/switch/lib' '-L/opt/devkitpro/libounce/lib' '-v' '-o' 'cmTC_eec41.elf' '-mlittle-endian' '-mabi=lp64' '-dumpdir' 'cmTC_eec41.elf.'
+        
+      exitCode: 0
+  -
+    kind: "message-v1"
+    backtrace:
+      - "/usr/share/cmake-3.31/Modules/CMakeDetermineCompilerABI.cmake:182 (message)"
+      - "/usr/share/cmake-3.31/Modules/CMakeTestCXXCompiler.cmake:26 (CMAKE_DETERMINE_COMPILER_ABI)"
+      - "/work/Chrono Trigger EoT NX2/cmake/ns2_inject.cmake:11 (enable_language)"
+      - "CMakeLists.txt:2 (project)"
+    message: |
+      Parsed CXX implicit include dir info: rv=done
+        found start of include info
+        found start of implicit include info
+          add: [/opt/devkitpro/libounce/include]
+          add: [/opt/devkitpro/portlibs/switch2/include]
+          add: [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/include/c++/15.2.0]
+          add: [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/include/c++/15.2.0/aarch64-none-elf/pic]
+          add: [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/include/c++/15.2.0/backward]
+          add: [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include]
+          add: [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include-fixed]
+          add: [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/include]
+        end of search list found
+        collapse include dir [/opt/devkitpro/libounce/include] ==> [/opt/devkitpro/libounce/include]
+        collapse include dir [/opt/devkitpro/portlibs/switch2/include] ==> [/opt/devkitpro/portlibs/switch2/include]
+        collapse include dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/include/c++/15.2.0] ==> [/opt/devkitpro/devkitA64/aarch64-none-elf/include/c++/15.2.0]
+        collapse include dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/include/c++/15.2.0/aarch64-none-elf/pic] ==> [/opt/devkitpro/devkitA64/aarch64-none-elf/include/c++/15.2.0/aarch64-none-elf/pic]
+        collapse include dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/include/c++/15.2.0/backward] ==> [/opt/devkitpro/devkitA64/aarch64-none-elf/include/c++/15.2.0/backward]
+        collapse include dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include] ==> [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include]
+        collapse include dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include-fixed] ==> [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include-fixed]
+        collapse include dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/include] ==> [/opt/devkitpro/devkitA64/aarch64-none-elf/include]
+        implicit include dirs: [/opt/devkitpro/libounce/include;/opt/devkitpro/portlibs/switch2/include;/opt/devkitpro/devkitA64/aarch64-none-elf/include/c++/15.2.0;/opt/devkitpro/devkitA64/aarch64-none-elf/include/c++/15.2.0/aarch64-none-elf/pic;/opt/devkitpro/devkitA64/aarch64-none-elf/include/c++/15.2.0/backward;/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include;/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include-fixed;/opt/devkitpro/devkitA64/aarch64-none-elf/include]
+      
+      
+  -
+    kind: "message-v1"
+    backtrace:
+      - "/usr/share/cmake-3.31/Modules/CMakeDetermineCompilerABI.cmake:218 (message)"
+      - "/usr/share/cmake-3.31/Modules/CMakeTestCXXCompiler.cmake:26 (CMAKE_DETERMINE_COMPILER_ABI)"
+      - "/work/Chrono Trigger EoT NX2/cmake/ns2_inject.cmake:11 (enable_language)"
+      - "CMakeLists.txt:2 (project)"
+    message: |
+      Parsed CXX implicit link information:
+        link line regex: [^( *|.*[/\\])(ld[0-9]*(\\.[a-z]+)?|CMAKE_LINK_STARTFILE-NOTFOUND|([^/\\]+-)?ld|collect2)[^/\\]*( |$)]
+        linker tool regex: [^[ 	]*(->|")?[ 	]*(([^"]*[/\\])?(ld[0-9]*(\\.[a-z]+)?))("|,| |$)]
+        ignore line: [Change Dir: '/work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/CMakeFiles/CMakeScratch/TryCompile-10l31h']
+        ignore line: []
+        ignore line: [Run Build Command(s): /usr/bin/ninja -v cmTC_eec41]
+        ignore line: [[1/2] /opt/devkitpro/devkitA64/bin/aarch64-none-elf-g++  -isystem /opt/devkitpro/libounce/include -isystem /opt/devkitpro/portlibs/switch2/include -mcpu=cortex-a78c+crypto -mtp=soft -fPIC -ftls-model=local-exec -O2 -ffunction-sections -fdata-sections -mcpu=cortex-a78c+crypto -mtp=soft -ftls-model=local-exec -ffunction-sections -fdata-sections -D__SWITCH__ -D__SWITCH2__  -g -O2 -DNDEBUG -fPIE   -v -o CMakeFiles/cmTC_eec41.dir/CMakeCXXCompilerABI.o -c /usr/share/cmake-3.31/Modules/CMakeCXXCompilerABI.cpp]
+        ignore line: [Using built-in specs.]
+        ignore line: [COLLECT_GCC=/opt/devkitpro/devkitA64/bin/aarch64-none-elf-g++]
+        ignore line: [Target: aarch64-none-elf]
+        ignore line: [Configured with: /home/davem/projects/devkitpro/tool-packages/devkita64/gcc/src/gcc-15.2.0/configure --target=aarch64-none-elf --build=x86_64-linux-gnu --host=x86_64-linux-gnu --prefix=/opt/devkitpro/devkitA64 --enable-languages=c,c++,objc,lto --with-gnu-as --with-gnu-ld --with-gcc --with-march=armv8 --enable-cxx-flags=-ffunction-sections --disable-libstdcxx-verbose --enable-poison-system-directories --enable-multilib --enable-threads --disable-win32-registry --disable-nls --disable-debug --disable-libmudflap --disable-libssp --disable-libgomp --disable-libstdcxx-pch --enable-libstdcxx-time --enable-libstdcxx-filesystem-ts --with-newlib=yes --with-native-system-header-dir=/include --with-sysroot=/opt/devkitpro/devkitA64/aarch64-none-elf --enable-lto --disable-tm-clone-registry --disable-__cxa_atexit --with-bugurl=https://devkitpro.org --with-pkgversion=devkitA64 --with-gmp=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-mpfr=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-mpc=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-isl=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-zstd=/opt/devkitpro/crosstools/x86_64-linux-gnu]
+        ignore line: [Thread model: posix]
+        ignore line: [Supported LTO compression algorithms: zlib zstd]
+        ignore line: [gcc version 15.2.0 (devkitA64) ]
+        ignore line: [COLLECT_GCC_OPTIONS='-isystem' '/opt/devkitpro/libounce/include' '-isystem' '/opt/devkitpro/portlibs/switch2/include' '-mtp=soft' '-ftls-model=local-exec' '-O2' '-mcpu=cortex-a78c+crypto' '-mtp=soft' '-ftls-model=local-exec' '-ffunction-sections' '-fdata-sections' '-D' '__SWITCH__' '-D' '__SWITCH2__' '-g' '-O2' '-D' 'NDEBUG' '-fPIE' '-v' '-o' 'CMakeFiles/cmTC_eec41.dir/CMakeCXXCompilerABI.o' '-c' '-mlittle-endian' '-mabi=lp64' '-dumpdir' 'CMakeFiles/cmTC_eec41.dir/']
+        ignore line: [ /opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/cc1plus -quiet -v -imultilib pic -D __SWITCH__ -D __SWITCH2__ -D NDEBUG -isystem /opt/devkitpro/libounce/include -isystem /opt/devkitpro/portlibs/switch2/include /usr/share/cmake-3.31/Modules/CMakeCXXCompilerABI.cpp -mno-fix-cortex-a53-835769 -mno-fix-cortex-a53-843419 -quiet -dumpdir CMakeFiles/cmTC_eec41.dir/ -dumpbase CMakeCXXCompilerABI.cpp -dumpbase-ext .cpp -mtp=soft -mcpu=cortex-a78c+crypto -mtp=soft -mlittle-endian -mabi=lp64 -g -O2 -O2 -version -ftls-model=local-exec -ftls-model=local-exec -ffunction-sections -fdata-sections -fPIE -mno-fix-cortex-a53-835769 -mno-fix-cortex-a53-843419 -o /tmp/ccyR2EvV.s]
+        ignore line: [GNU C++17 (devkitA64) version 15.2.0 (aarch64-none-elf)]
+        ignore line: [	compiled by GNU C version 12.2.0  GMP version 6.2.1  MPFR version 4.1.0  MPC version 1.2.1  isl version isl-0.26-GMP]
+        ignore line: []
+        ignore line: [GGC heuristics: --param ggc-min-expand=100 --param ggc-min-heapsize=131072]
+        ignore line: [ignoring nonexistent directory "/opt/devkitpro/devkitA64/aarch64-none-elf/usr/local/include"]
+        ignore line: [ignoring duplicate directory "/opt/devkitpro/devkitA64/aarch64-none-elf/include"]
+        ignore line: [#include "..." search starts here:]
+        ignore line: [#include <...> search starts here:]
+        ignore line: [ /opt/devkitpro/libounce/include]
+        ignore line: [ /opt/devkitpro/portlibs/switch2/include]
+        ignore line: [ /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/include/c++/15.2.0]
+        ignore line: [ /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/include/c++/15.2.0/aarch64-none-elf/pic]
+        ignore line: [ /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/include/c++/15.2.0/backward]
+        ignore line: [ /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include]
+        ignore line: [ /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/include-fixed]
+        ignore line: [ /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/include]
+        ignore line: [End of search list.]
+        ignore line: [Compiler executable checksum: 4985ed8874561bffb73677f192afa59e]
+        ignore line: [COLLECT_GCC_OPTIONS='-isystem' '/opt/devkitpro/libounce/include' '-isystem' '/opt/devkitpro/portlibs/switch2/include' '-mtp=soft' '-ftls-model=local-exec' '-O2' '-mcpu=cortex-a78c+crypto' '-mtp=soft' '-ftls-model=local-exec' '-ffunction-sections' '-fdata-sections' '-D' '__SWITCH__' '-D' '__SWITCH2__' '-g' '-O2' '-D' 'NDEBUG' '-fPIE' '-v' '-o' 'CMakeFiles/cmTC_eec41.dir/CMakeCXXCompilerABI.o' '-c' '-mlittle-endian' '-mabi=lp64' '-dumpdir' 'CMakeFiles/cmTC_eec41.dir/']
+        ignore line: [ /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/bin/as -v --gdwarf-5 -EL -march=armv8.2-a+flagm+dotprod+crc+crypto+fp16+rcpc+ssbs+profile+pauth -mabi=lp64 -o CMakeFiles/cmTC_eec41.dir/CMakeCXXCompilerABI.o /tmp/ccyR2EvV.s]
+        ignore line: [GNU assembler version 2.45.1 (aarch64-none-elf) using BFD version (GNU Binutils) 2.45.1]
+        ignore line: [COMPILER_PATH=/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/bin/]
+        ignore line: [LIBRARY_PATH=/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/pic/:/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/:/opt/devkitpro/devkitA64/aarch64-none-elf/lib/]
+        ignore line: [COLLECT_GCC_OPTIONS='-isystem' '/opt/devkitpro/libounce/include' '-isystem' '/opt/devkitpro/portlibs/switch2/include' '-mtp=soft' '-ftls-model=local-exec' '-O2' '-mcpu=cortex-a78c+crypto' '-mtp=soft' '-ftls-model=local-exec' '-ffunction-sections' '-fdata-sections' '-D' '__SWITCH__' '-D' '__SWITCH2__' '-g' '-O2' '-D' 'NDEBUG' '-fPIE' '-v' '-o' 'CMakeFiles/cmTC_eec41.dir/CMakeCXXCompilerABI.o' '-c' '-mlittle-endian' '-mabi=lp64' '-dumpdir' 'CMakeFiles/cmTC_eec41.dir/CMakeCXXCompilerABI.']
+        ignore line: [[2/2] : && /opt/devkitpro/devkitA64/bin/aarch64-none-elf-g++ -mcpu=cortex-a78c+crypto -mtp=soft -fPIC -ftls-model=local-exec -O2 -ffunction-sections -fdata-sections -mcpu=cortex-a78c+crypto -mtp=soft -ftls-model=local-exec -ffunction-sections -fdata-sections -D__SWITCH__ -D__SWITCH2__  -g -O2 -DNDEBUG -L/opt/devkitpro/portlibs/switch2/lib -L/opt/devkitpro/libounce/lib -L/opt/devkitpro/portlibs/switch/lib -fPIE -specs=/opt/devkitpro/libounce/switch.specs -mcpu=cortex-a78c+crypto -mtp=soft -fPIC -ftls-model=local-exec -L/opt/devkitpro/portlibs/switch2/lib -L/opt/devkitpro/portlibs/switch/lib -L/opt/devkitpro/libounce/lib -v CMakeFiles/cmTC_eec41.dir/CMakeCXXCompilerABI.o -o cmTC_eec41.elf  -lnx -lm && :]
+        ignore line: [Using built-in specs.]
+        ignore line: [Reading specs from /opt/devkitpro/libounce/switch.specs]
+        ignore line: [COLLECT_GCC=/opt/devkitpro/devkitA64/bin/aarch64-none-elf-g++]
+        ignore line: [COLLECT_LTO_WRAPPER=/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/lto-wrapper]
+        ignore line: [Target: aarch64-none-elf]
+        ignore line: [Configured with: /home/davem/projects/devkitpro/tool-packages/devkita64/gcc/src/gcc-15.2.0/configure --target=aarch64-none-elf --build=x86_64-linux-gnu --host=x86_64-linux-gnu --prefix=/opt/devkitpro/devkitA64 --enable-languages=c,c++,objc,lto --with-gnu-as --with-gnu-ld --with-gcc --with-march=armv8 --enable-cxx-flags=-ffunction-sections --disable-libstdcxx-verbose --enable-poison-system-directories --enable-multilib --enable-threads --disable-win32-registry --disable-nls --disable-debug --disable-libmudflap --disable-libssp --disable-libgomp --disable-libstdcxx-pch --enable-libstdcxx-time --enable-libstdcxx-filesystem-ts --with-newlib=yes --with-native-system-header-dir=/include --with-sysroot=/opt/devkitpro/devkitA64/aarch64-none-elf --enable-lto --disable-tm-clone-registry --disable-__cxa_atexit --with-bugurl=https://devkitpro.org --with-pkgversion=devkitA64 --with-gmp=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-mpfr=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-mpc=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-isl=/opt/devkitpro/crosstools/x86_64-linux-gnu --with-zstd=/opt/devkitpro/crosstools/x86_64-linux-gnu]
+        ignore line: [Thread model: posix]
+        ignore line: [Supported LTO compression algorithms: zlib zstd]
+        ignore line: [gcc version 15.2.0 (devkitA64) ]
+        ignore line: [COMPILER_PATH=/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/bin/]
+        ignore line: [LIBRARY_PATH=/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/pic/:/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/:/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/:/opt/devkitpro/devkitA64/aarch64-none-elf/lib/]
+        ignore line: [COLLECT_GCC_OPTIONS='-mtp=soft' '-ftls-model=local-exec' '-O2' '-mtp=soft' '-ftls-model=local-exec' '-ffunction-sections' '-fdata-sections' '-D' '__SWITCH__' '-D' '__SWITCH2__' '-g' '-O2' '-D' 'NDEBUG' '-L/opt/devkitpro/portlibs/switch2/lib' '-L/opt/devkitpro/libounce/lib' '-L/opt/devkitpro/portlibs/switch/lib' '-specs=/opt/devkitpro/libounce/switch.specs' '-mcpu=cortex-a78c+crypto' '-mtp=soft' '-fPIC' '-ftls-model=local-exec' '-L/opt/devkitpro/portlibs/switch2/lib' '-L/opt/devkitpro/portlibs/switch/lib' '-L/opt/devkitpro/libounce/lib' '-v' '-o' 'cmTC_eec41.elf' '-mlittle-endian' '-mabi=lp64' '-dumpdir' 'cmTC_eec41.elf.']
+        link line: [ /opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/collect2 -plugin /opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/liblto_plugin.so -plugin-opt=/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/lto-wrapper -plugin-opt=-fresolution=/tmp/ccfj8Z7r.res -plugin-opt=-pass-through=-lgcc -plugin-opt=-pass-through=-lg -plugin-opt=-pass-through=-lc -plugin-opt=-pass-through=-lsysbase --sysroot=/opt/devkitpro/devkitA64/aarch64-none-elf -EL -X -maarch64elf -T /opt/devkitpro/libounce/switch.ld -pie --no-dynamic-linker --spare-dynamic-tags=0 --gc-sections -z text -z now -z nodynamic-undefined-weak -z pack-relative-relocs --build-id=sha1 --nx-module-name -o cmTC_eec41.elf /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crti.o /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtbegin.o --require-defined=main -L/opt/devkitpro/portlibs/switch2/lib -L/opt/devkitpro/libounce/lib -L/opt/devkitpro/portlibs/switch/lib -L/opt/devkitpro/portlibs/switch2/lib -L/opt/devkitpro/portlibs/switch/lib -L/opt/devkitpro/libounce/lib -L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic -L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/pic -L/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic -L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0 -L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib -L/opt/devkitpro/devkitA64/aarch64-none-elf/lib CMakeFiles/cmTC_eec41.dir/CMakeCXXCompilerABI.o -lnx -lstdc++ -lm --start-group -lgcc -lg -lc -lsysbase --end-group /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtend.o /opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtn.o]
+          arg [/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/collect2] ==> ignore
+          arg [-plugin] ==> ignore
+          arg [/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/liblto_plugin.so] ==> ignore
+          arg [-plugin-opt=/opt/devkitpro/devkitA64/libexec/gcc/aarch64-none-elf/15.2.0/lto-wrapper] ==> ignore
+          arg [-plugin-opt=-fresolution=/tmp/ccfj8Z7r.res] ==> ignore
+          arg [-plugin-opt=-pass-through=-lgcc] ==> ignore
+          arg [-plugin-opt=-pass-through=-lg] ==> ignore
+          arg [-plugin-opt=-pass-through=-lc] ==> ignore
+          arg [-plugin-opt=-pass-through=-lsysbase] ==> ignore
+          arg [--sysroot=/opt/devkitpro/devkitA64/aarch64-none-elf] ==> ignore
+          arg [-EL] ==> ignore
+          arg [-X] ==> ignore
+          arg [-maarch64elf] ==> ignore
+          arg [-T] ==> ignore
+          arg [/opt/devkitpro/libounce/switch.ld] ==> ignore
+          arg [-pie] ==> ignore
+          arg [--no-dynamic-linker] ==> ignore
+          arg [--spare-dynamic-tags=0] ==> ignore
+          arg [--gc-sections] ==> ignore
+          arg [-ztext] ==> ignore
+          arg [-znow] ==> ignore
+          arg [-znodynamic-undefined-weak] ==> ignore
+          arg [-zpack-relative-relocs] ==> ignore
+          arg [--build-id=sha1] ==> ignore
+          arg [--nx-module-name] ==> ignore
+          arg [-o] ==> ignore
+          arg [cmTC_eec41.elf] ==> ignore
+          arg [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crti.o] ==> obj [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crti.o]
+          arg [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtbegin.o] ==> obj [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtbegin.o]
+          arg [--require-defined=main] ==> ignore
+          arg [-L/opt/devkitpro/portlibs/switch2/lib] ==> dir [/opt/devkitpro/portlibs/switch2/lib]
+          arg [-L/opt/devkitpro/libounce/lib] ==> dir [/opt/devkitpro/libounce/lib]
+          arg [-L/opt/devkitpro/portlibs/switch/lib] ==> dir [/opt/devkitpro/portlibs/switch/lib]
+          arg [-L/opt/devkitpro/portlibs/switch2/lib] ==> dir [/opt/devkitpro/portlibs/switch2/lib]
+          arg [-L/opt/devkitpro/portlibs/switch/lib] ==> dir [/opt/devkitpro/portlibs/switch/lib]
+          arg [-L/opt/devkitpro/libounce/lib] ==> dir [/opt/devkitpro/libounce/lib]
+          arg [-L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic] ==> dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic]
+          arg [-L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/pic] ==> dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/pic]
+          arg [-L/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic] ==> dir [/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic]
+          arg [-L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0] ==> dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0]
+          arg [-L/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib] ==> dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib]
+          arg [-L/opt/devkitpro/devkitA64/aarch64-none-elf/lib] ==> dir [/opt/devkitpro/devkitA64/aarch64-none-elf/lib]
+          arg [CMakeFiles/cmTC_eec41.dir/CMakeCXXCompilerABI.o] ==> ignore
+          arg [-lnx] ==> lib [nx]
+          arg [-lstdc++] ==> lib [stdc++]
+          arg [-lm] ==> lib [m]
+          arg [--start-group] ==> ignore
+          arg [-lgcc] ==> lib [gcc]
+          arg [-lg] ==> lib [g]
+          arg [-lc] ==> lib [c]
+          arg [-lsysbase] ==> lib [sysbase]
+          arg [--end-group] ==> ignore
+          arg [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtend.o] ==> obj [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtend.o]
+          arg [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtn.o] ==> obj [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtn.o]
+        ignore line: [COLLECT_GCC_OPTIONS='-mtp=soft' '-ftls-model=local-exec' '-O2' '-mtp=soft' '-ftls-model=local-exec' '-ffunction-sections' '-fdata-sections' '-D' '__SWITCH__' '-D' '__SWITCH2__' '-g' '-O2' '-D' 'NDEBUG' '-L/opt/devkitpro/portlibs/switch2/lib' '-L/opt/devkitpro/libounce/lib' '-L/opt/devkitpro/portlibs/switch/lib' '-specs=/opt/devkitpro/libounce/switch.specs' '-mcpu=cortex-a78c+crypto' '-mtp=soft' '-fPIC' '-ftls-model=local-exec' '-L/opt/devkitpro/portlibs/switch2/lib' '-L/opt/devkitpro/portlibs/switch/lib' '-L/opt/devkitpro/libounce/lib' '-v' '-o' 'cmTC_eec41.elf' '-mlittle-endian' '-mabi=lp64' '-dumpdir' 'cmTC_eec41.elf.']
+        ignore line: []
+        ignore line: []
+        collapse library dir [/opt/devkitpro/portlibs/switch2/lib] ==> [/opt/devkitpro/portlibs/switch2/lib]
+        collapse library dir [/opt/devkitpro/libounce/lib] ==> [/opt/devkitpro/libounce/lib]
+        collapse library dir [/opt/devkitpro/portlibs/switch/lib] ==> [/opt/devkitpro/portlibs/switch/lib]
+        collapse library dir [/opt/devkitpro/portlibs/switch2/lib] ==> [/opt/devkitpro/portlibs/switch2/lib]
+        collapse library dir [/opt/devkitpro/portlibs/switch/lib] ==> [/opt/devkitpro/portlibs/switch/lib]
+        collapse library dir [/opt/devkitpro/libounce/lib] ==> [/opt/devkitpro/libounce/lib]
+        collapse library dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic] ==> [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic]
+        collapse library dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib/pic] ==> [/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic]
+        collapse library dir [/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic] ==> [/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic]
+        collapse library dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0] ==> [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0]
+        collapse library dir [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/../../../../aarch64-none-elf/lib] ==> [/opt/devkitpro/devkitA64/aarch64-none-elf/lib]
+        collapse library dir [/opt/devkitpro/devkitA64/aarch64-none-elf/lib] ==> [/opt/devkitpro/devkitA64/aarch64-none-elf/lib]
+        implicit libs: [nx;stdc++;m;gcc;g;c;sysbase]
+        implicit objs: [/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crti.o;/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtbegin.o;/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtend.o;/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic/crtn.o]
+        implicit dirs: [/opt/devkitpro/portlibs/switch2/lib;/opt/devkitpro/libounce/lib;/opt/devkitpro/portlibs/switch/lib;/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0/pic;/opt/devkitpro/devkitA64/aarch64-none-elf/lib/pic;/opt/devkitpro/devkitA64/lib/gcc/aarch64-none-elf/15.2.0;/opt/devkitpro/devkitA64/aarch64-none-elf/lib]
+        implicit fwks: []
+      
+      
+...

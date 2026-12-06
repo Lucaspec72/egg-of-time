@@ -1,0 +1,12 @@
+# This is a generated file and its contents are an internal implementation detail.
+# The download step will be re-executed if anything in this file changes.
+# No other meaning or use of this file is supported.
+
+method=url
+command=/usr/bin/cmake;-DCMAKE_MESSAGE_LOG_LEVEL=VERBOSE;-P;/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/rcheevos-populate-prefix/src/rcheevos-populate-stamp/download-rcheevos-populate.cmake;COMMAND;/usr/bin/cmake;-DCMAKE_MESSAGE_LOG_LEVEL=VERBOSE;-P;/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/rcheevos-populate-prefix/src/rcheevos-populate-stamp/verify-rcheevos-populate.cmake;COMMAND;/usr/bin/cmake;-DCMAKE_MESSAGE_LOG_LEVEL=VERBOSE;-P;/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/rcheevos-subbuild/rcheevos-populate-prefix/src/rcheevos-populate-stamp/extract-rcheevos-populate.cmake
+source_dir=/work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/_deps/rcheevos-src
+work_dir=/work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/_deps
+url(s)=https://github.com/RetroAchievements/rcheevos/archive/refs/tags/v12.5.0.tar.gz
+hash=SHA256=e6df83de4e18f0a19206e711e1e589624dcfcf6bf529c14f6dd2bb2d1ced983f
+      no_extract=
+

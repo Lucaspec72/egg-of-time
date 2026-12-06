@@ -13,6 +13,9 @@
 
 #include "display.h"
 #include "sound.h"
+#if defined(__SWITCH2__) && !defined(SPU_CAPTURE)
+#include "ns2_gameshare.h"
+#endif
 
 #define SND_FRAME_CYCLES (2728u * 64u) /* about 5.2 ms */
 #define OS_TICK_CYCLES 64u
@@ -102,6 +105,8 @@ static Player players[PLAYERS];
 static SndAlarm alarms[SND_ALARMS];
 static uint32_t shared_work, locked, rand_state;
 static uint64_t frame_next;
+static double bgm_frames;  /* BGM frames owed in the host-clock FF modes */
+static uint64_t last_ns;   /* host time of the last such frame, 0: none */
 static int16_t dsq[128];   /* SND_CalcDecibelSquare: 0.1 dB of (x / 127)^2 */
 static int8_t lfo_sin[128];
 static int log_snd = -1;
@@ -122,6 +127,7 @@ static uint32_t snd_rand(void) {
 
 static int calc_attack(int a) {
     static const uint8_t fast[19] = {0, 1, 5, 14, 26, 38, 51, 63, 73, 84, 92, 100, 109, 116, 123, 127, 132, 137, 143};
+    if (a > 127) a = 127; /* a raw envelope byte must never index fast[127-a] negatively */
     return a >= 109 ? fast[127 - a] : 255 - a;
 }
 
@@ -828,6 +834,36 @@ static void players_main(int bgm) {
     }
 }
 
+/* GameShare host mix: non-default Audio Host modes filter the host's own
+ * output during a session; GS_AUDIO_BOTH leaves it exactly as before. */
+static SpuGuestMix host_audio_mix(uint16_t bgm) {
+    SpuGuestMix h = {0};
+#if defined(__SWITCH2__) && !defined(SPU_CAPTURE)
+    int mode = ns2_gameshare_host_audio_mode();
+    if (mode == GS_AUDIO_BOTH) return h;
+    h.enabled = 1;
+    h.spu_mask = mode == GS_AUDIO_MUSIC ? bgm : mode == GS_AUDIO_SFX ? (uint16_t)~bgm : 0;
+    h.music = mode == GS_AUDIO_MUSIC || mode == GS_AUDIO_BOTH;
+    h.effects = mode == GS_AUDIO_SFX || mode == GS_AUDIO_BOTH;
+#endif
+    return h;
+}
+
+/* GameShare guest mix for this frame: which SPU channels and Steam sources
+ * belong in the client's copy. */
+static SpuGuestMix guest_mix(uint16_t bgm) {
+    SpuGuestMix g = {0};
+#if defined(__SWITCH2__) && !defined(SPU_CAPTURE)
+    int mode = ns2_gameshare_guest_audio_mode();
+    if (mode == GS_AUDIO_NONE) return g;
+    g.enabled = 1;
+    g.spu_mask = mode == GS_AUDIO_MUSIC ? bgm : mode == GS_AUDIO_SFX ? (uint16_t)~bgm : 0xFFFF;
+    g.music = mode == GS_AUDIO_MUSIC || mode == GS_AUDIO_BOTH;
+    g.effects = mode == GS_AUDIO_SFX || mode == GS_AUDIO_BOTH;
+#endif
+    return g;
+}
+
 /* The channels held by the tracks of players whose sequence is a BGM. */
 static uint16_t bgm_channels(void) {
     uint8_t bgm_track[TRACKS] = {0};
@@ -852,17 +888,20 @@ static uint16_t bgm_channels(void) {
  * and output by emulated time ran short of the device's rate, its queue running dry every 0.6 s (the music
  * stuttered). With Fast forward sound at Music only, the other channels are muted meanwhile. */
 static void snd_frame(void) {
-    static double bgm_frames; /* BGM frames owed (Normal speed) */
-    static uint64_t last_ns;  /* host time of the last frame at Normal speed, 0: none */
     int speed = sched_speed();
+    int ff_music = display_setting_get(SET_FF_MUSIC);
     double frame = (double)SND_FRAME_CYCLES / RT_CLOCK_HZ, seconds = frame / speed;
     int sfx_off = speed > 1 && display_setting_get(SET_FF_SOUND) == FF_SOUND_MUSIC;
-    if (speed == 1 || display_setting_get(SET_FF_MUSIC) != FF_MUSIC_NORMAL) {
+    /* FF_MUSIC_FAST: game-frame-locked, emu-accurate but gaps when the game drops frames.
+     * The two host-clock modes below cannot lose samples when that happens. */
+    if (speed == 1 || ff_music == FF_MUSIC_FAST) {
         bgm_frames = 0, last_ns = 0;
         players_main(-1);
         ex_main(0xFFFF);
         update_shared_work();
-        spu_render(seconds, speed, 0, sfx_off ? (uint16_t)~bgm_channels() : 0, speed);
+        uint16_t bgm = bgm_channels();
+        SpuGuestMix gm = guest_mix(bgm), hm = host_audio_mix(bgm);
+        spu_render(seconds, speed, 0, sfx_off ? (uint16_t)~bgm : 0, speed, &gm, &hm);
         return;
     }
     uint64_t now = SDL_GetTicksNS();
@@ -870,15 +909,26 @@ static void snd_frame(void) {
     last_ns = now;
     if (host > 0.1) host = seconds; /* a stall (a state loaded, the window dragged): not made up */
     seconds = host;
+    /* Normal: BGM advances at 1x wall time. Smooth 2x: same host clock, but
+     * the BGM players and replacement music advance/pitch at the game's speed. */
+    double advance = host / frame;
+    int music_speed = 1;
+    if (ff_music == FF_MUSIC_SMOOTH) {
+        advance *= speed;
+        music_speed = speed;
+    }
     players_main(0);
     ex_main((uint16_t)~bgm_channels());
-    for (bgm_frames += host / frame; bgm_frames >= 1; bgm_frames -= 1) {
+    for (bgm_frames += advance; bgm_frames >= 1; bgm_frames -= 1) {
         players_main(1);
         ex_main(bgm_channels());
     }
     update_shared_work();
     uint16_t bgm = bgm_channels();
-    spu_render(seconds, speed, bgm, sfx_off ? (uint16_t)~bgm : 0, 1);
+    /* Smooth 2x pitches DS channels too (like Accurate), not just replacements. */
+    uint16_t normal = ff_music == FF_MUSIC_SMOOTH ? 0 : bgm;
+    SpuGuestMix gm = guest_mix(bgm), hm = host_audio_mix(bgm);
+    spu_render(seconds, speed, normal, sfx_off ? (uint16_t)~bgm : 0, music_speed, &gm, &hm);
 }
 
 /* ---- commands ---- */
@@ -1091,6 +1141,7 @@ void snd_reset(void) {
     shared_work = locked = 0;
     rand_state = 0x12345678u;
     frame_next = 0;
+    bgm_frames = 0, last_ns = 0; /* host-clock residue must not survive a reboot */
     spu_reset();
 }
 
@@ -1105,6 +1156,7 @@ void snd_state(RtStateIO *s) {
     RT_STATE(s, frame_next);
     if (rt_state_loading(s)) { /* music mods: the loaded players' replacements, from the start */
         memset(ex_mod, 0, sizeof ex_mod);
+        bgm_frames = 0, last_ns = 0; /* a state load must not inherit the old clock */
         music_reset();
         for (int i = 0; i < PLAYERS; i++) {
             if (players[i].active && players[i].tracks[0] >= 0) music_prepare(i, tracks[players[i].tracks[0]].base, players[i].bank);

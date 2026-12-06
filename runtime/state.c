@@ -52,23 +52,46 @@ static size_t write_len;
 static char write_path[1024];
 static char write_side_path[1100], write_side[96]; /* and a small file written after it (or none): the .sav-id */
 static int writing;
+static SDL_AtomicInt writer_stop;
+static SDL_Thread *writer_thread;
 
 static int write_file(const char *path, const uint8_t *buf, size_t len) {
     char tmp[1100];
     snprintf(tmp, sizeof tmp, "%s.tmp", path);
     FILE *f = fopen(tmp, "wb");
-    int ok = f && fwrite(buf, 1, len, f) == len;
-    if (f && fclose(f) != 0) ok = 0;
-    if (ok) ok = SDL_RenamePath(tmp, path);
-    if (!ok) SDL_RemovePath(tmp);
-    return ok;
+    if (!f) {
+        rt_log("state: cannot open %s: %s", tmp, SDL_GetError());
+        return 0;
+    }
+    if (fwrite(buf, 1, len, f) != len) {
+        rt_log("state: short write to %s", tmp);
+        fclose(f), SDL_RemovePath(tmp);
+        return 0;
+    }
+    if (fclose(f) != 0) {
+        rt_log("state: close of %s failed", tmp);
+        SDL_RemovePath(tmp);
+        return 0;
+    }
+    /* This platform's rename() refuses to overwrite an existing file, unlike
+     * POSIX. Try normally first, then remove the old file and retry. */
+    if (!SDL_RenamePath(tmp, path)) { /* bool: true on success */
+        SDL_RemovePath(path);
+        if (!SDL_RenamePath(tmp, path)) {
+            rt_log("state: rename %s -> %s failed: %s", tmp, path, SDL_GetError());
+            SDL_RemovePath(tmp);
+            return 0;
+        }
+    }
+    return 1;
 }
 
 static int writer_main(void *arg) {
     (void)arg;
     SDL_LockMutex(write_lock);
     for (;;) {
-        while (!writing) SDL_WaitCondition(write_cond, write_lock);
+        while (!writing && !SDL_GetAtomicInt(&writer_stop)) SDL_WaitCondition(write_cond, write_lock);
+        if (SDL_GetAtomicInt(&writer_stop)) break;
         char path[1024];
         snprintf(path, sizeof path, "%s", write_path);
         uint8_t *buf = write_buf;
@@ -96,6 +119,18 @@ int rt_state_writing(void) {
     return w;
 }
 
+void rt_state_shutdown(void) {
+    if (!write_lock) return;
+    SDL_SetAtomicInt(&writer_stop, 1);
+    SDL_BroadcastCondition(write_cond);
+    if (writer_thread) {
+        SDL_WaitThread(writer_thread, NULL);
+        writer_thread = NULL;
+    }
+    SDL_DestroyCondition(write_cond), write_cond = NULL;
+    SDL_DestroyMutex(write_lock), write_lock = NULL;
+}
+
 int rt_state_wait_written(uint32_t timeout_ms) {
     if (!write_lock) return 1;
     Uint64 end = SDL_GetTicks() + timeout_ms;
@@ -111,15 +146,15 @@ int rt_state_wait_written(uint32_t timeout_ms) {
 static int write_async(const char *path, uint8_t *buf, size_t len, const char *side_path, const char *side) {
     if (!write_lock) {
         write_lock = SDL_CreateMutex(), write_cond = SDL_CreateCondition();
-        SDL_Thread *t = write_lock && write_cond ? SDL_CreateThread(writer_main, "state writer", NULL) : NULL;
-        if (!t) {
+        SDL_SetAtomicInt(&writer_stop, 0);
+        writer_thread = write_lock && write_cond ? SDL_CreateThread(writer_main, "state writer", NULL) : NULL;
+        if (!writer_thread) {
             rt_log("state: no writer thread: %s", SDL_GetError());
             if (write_lock) SDL_DestroyMutex(write_lock);
             if (write_cond) SDL_DestroyCondition(write_cond);
             write_lock = NULL, write_cond = NULL;
             return 0;
         }
-        SDL_DetachThread(t);
     }
     SDL_LockMutex(write_lock);
     snprintf(write_side_path, sizeof write_side_path, "%s", side_path ? side_path : "");

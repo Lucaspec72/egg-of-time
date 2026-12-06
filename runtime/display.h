@@ -55,12 +55,14 @@ void display_popup(const uint32_t *image, int size, const char *line1, const cha
 void display_text_input(int on);
 /* Saves the next presented window as a BMP file. */
 void display_capture(const char *path);
+/* Host thread, at shutdown: stop and JOIN the HD-mod worker threads. */
+void display_hd_shutdown(void);
 
 /* Settings of the System Settings menu, in its order; values are indexes into each setting's choices.
  * Setting one applies it at once and saves eggoftime.ini. The Steam version's (steam_edges.c), from SET_STEAMS on,
  * are listed on the menu's Connect Steam version page, and the cheats (cheats.c), from SET_CHEATS on, on its Cheats
  * page. */
-enum { SET_LANGUAGE, SET_LANGUAGE_JP, SET_WINDOW, SET_LAYOUT, SET_SECOND, SET_RESOLUTION, SET_ASPECT, SET_ZOOM, SET_ZOOM_UI, SET_FILL, SET_MINIMAP, SET_MINIMAP_SIZE, SET_MINIMAP_BG, SET_FRAMERATE, SET_VSYNC, SET_FRAMESKIP, SET_FILTER, SET_SHADER, SET_COLOR, SET_MODS, SET_FONT_BIG, SET_FONT_SMALL, SET_FF_MUSIC, SET_FF_SOUND, SET_SKIP_LOGOS, SET_SKIP_MOVIE,
+enum { SET_LANGUAGE, SET_LANGUAGE_JP, SET_WINDOW, SET_LAYOUT, SET_SECOND, SET_GS_HOST_AUDIO, SET_GAMESHARE_AUDIO, SET_GS_DELAY, SET_BATTLE_UI_MODE, SET_TATE_GAP, SET_RESOLUTION, SET_ASPECT, SET_ZOOM, SET_ZOOM_UI, SET_FILL, SET_MINIMAP, SET_MINIMAP_SIZE, SET_MINIMAP_BG, SET_FRAMERATE, SET_VSYNC, SET_FRAMESKIP, SET_FILTER, SET_SHADER, SET_COLOR, SET_MODS, SET_FONT_BIG, SET_FONT_SMALL, SET_FF_MUSIC, SET_FF_SOUND, SET_SKIP_LOGOS, SET_SKIP_MOVIE, SET_RESUME, SET_FULL_ANALOG,
        SET_PAD_SIZE, SET_PAD_OPACITY, SET_PAD_SAVE, SET_PAD_LOAD, SET_PAD_MENU, SET_PAD_FF,
        SET_STEAM, SET_STEAM_ACHIEVEMENTS, SET_STEAM_MOVIES, SET_STEAM_MUSIC, SET_STEAM_SOUNDS, SET_STEAM_TEXT, SET_STEAM_LANG,
        SET_CHEAT_EXP, SET_CHEAT_TP, SET_CHEAT_HP, SET_CHEAT_MP, SET_CHEAT_GOLD,
@@ -73,8 +75,17 @@ enum { LANGUAGE_JP_JAPANESE, LANGUAGE_JP_ENGLISH }; /* SET_LANGUAGE_JP values: t
  * height in half pixels, FONT_SIZE_MIN2 + value - 1 (gfx_font.c). */
 #define FONT_SIZE_MIN2 6
 enum { MINIMAP_BG_OFF, MINIMAP_BG_PARCHMENT, MINIMAP_BG_SHADOW }; /* SET_MINIMAP_BG values */
-enum { FF_MUSIC_FAST, FF_MUSIC_NORMAL };    /* SET_FF_MUSIC values */
+enum { FF_MUSIC_NORMAL, FF_MUSIC_SMOOTH, FF_MUSIC_FAST }; /* SET_FF_MUSIC menu order: accurate last */
 enum { FF_SOUND_ALL, FF_SOUND_MUSIC };      /* SET_FF_SOUND values */
+/* SET_GAMESHARE_AUDIO menu order: SFX only is the default. */
+enum { GS_AUDIO_NONE, GS_AUDIO_SFX, GS_AUDIO_MUSIC, GS_AUDIO_BOTH };
+enum { BATTLE_UI_CLASSIC, BATTLE_UI_ENHANCED }; /* SET_BATTLE_UI_MODE values */
+enum { TATE_GAP_OFF, TATE_GAP_ON }; /* SET_TATE_GAP values: 0 or 96 px */
+/* SET_GS_DELAY: -200..+200 ms in 10 ms steps; index 20 is 0 ms. Positive
+ * delays the host, negative the guest. */
+#define GS_DELAY_STEPS 41
+#define GS_DELAY_ZERO 20
+#define GS_DELAY_MS(v) (((v) - GS_DELAY_ZERO) * 10)
 /* The language chosen for this ROM's game, by its DS firmware id (LANGUAGE_ID_*, ui_text.h). */
 int display_language(void);
 /* The menu's language: the Steam translation chosen (System Settings, Language or Connect Steam version), else
@@ -107,6 +118,10 @@ int display_second_display(void);
 const char *display_shader_path(void);
 const char *display_setting_label(int id, int value); /* may use a buffer shared by every call */
 void display_setting_set(int id, int value);
+/* Runtime-only, never written to eggoftime.ini. */
+void display_setting_set_temp(int id, int value);
+void display_screens_swap_temp(int on);
+int display_screens_swap(void);
 /* Connect Steam version (main thread): opens the system's folder picker for the folder of a Steam copy. */
 void display_steam_pick(void);
 /* Main thread, each frame: 1 when a folder was picked since (not when cancelled); *ok: it holds a Steam copy, kept in

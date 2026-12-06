@@ -42,6 +42,10 @@
 #include "rt.h"
 #include "steam_edges.h"
 #include "ui_text.h"
+#ifdef __SWITCH2__
+#include "ns2_gameshare.h"
+#include "sound.h" /* SPU_RATE */
+#endif
 
 #define SKIPPED_FLAG GAME_ADDR(0x0207b3d0u, 0x0207b3f0u) /* set by the game's per-frame callbacks when the player skips */
 #define LATE_DROP 0.1            /* seconds: a frame this late is not shown (decoding is behind) */
@@ -82,57 +86,77 @@ static SDL_Colorspace colorspace(const AVFrame *f) {
     }
 }
 
-int movie_draw(SDL_Renderer *ren) {
-    static SDL_Texture *tex;
-    static int tex_w, tex_h, tex_fmt, tex_cs;
-    static uint64_t shown;
-    static AVFrame *f;
-    static float aspect = 1;
+static SDL_Texture *mv_tex;
+static int mv_tex_w, mv_tex_h, mv_tex_fmt, mv_tex_cs;
+static uint64_t mv_shown;
+static AVFrame *mv_f;
+static float mv_aspect = 1;
+
+/* Host thread: take the latest published frame (if any) and upload it to the
+ * texture. 0 when no replacement is playing, 1 otherwise. */
+static int movie_prepare(SDL_Renderer *ren) {
     if (!lock || !SDL_GetAtomicInt(&playing)) return 0;
-    if (!f) f = av_frame_alloc();
+    if (!mv_f) mv_f = av_frame_alloc();
     SDL_LockMutex(lock);
-    int fresh = serial != shown && latest->buf[0];
+    int fresh = serial != mv_shown && latest->buf[0];
     if (fresh) {
-        shown = serial;
-        av_frame_ref(f, latest);
+        mv_shown = serial;
+        av_frame_ref(mv_f, latest);
     }
     SDL_UnlockMutex(lock);
     if (fresh) {
-        int fmt = f->format == AV_PIX_FMT_NV12 ? SDL_PIXELFORMAT_NV12 : SDL_PIXELFORMAT_IYUV;
-        int cs = (int)colorspace(f);
-        if (!tex || tex_w != f->width || tex_h != f->height || tex_fmt != fmt || tex_cs != cs) {
-            if (tex) SDL_DestroyTexture(tex);
+        int fmt = mv_f->format == AV_PIX_FMT_NV12 ? SDL_PIXELFORMAT_NV12 : SDL_PIXELFORMAT_IYUV;
+        int cs = (int)colorspace(mv_f);
+        if (!mv_tex || mv_tex_w != mv_f->width || mv_tex_h != mv_f->height || mv_tex_fmt != fmt || mv_tex_cs != cs) {
+            if (mv_tex) SDL_DestroyTexture(mv_tex);
             SDL_PropertiesID p = SDL_CreateProperties();
             SDL_SetNumberProperty(p, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER, fmt);
             SDL_SetNumberProperty(p, SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER, SDL_TEXTUREACCESS_STREAMING);
-            SDL_SetNumberProperty(p, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, f->width);
-            SDL_SetNumberProperty(p, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, f->height);
+            SDL_SetNumberProperty(p, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, mv_f->width);
+            SDL_SetNumberProperty(p, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, mv_f->height);
             SDL_SetNumberProperty(p, SDL_PROP_TEXTURE_CREATE_COLORSPACE_NUMBER, cs);
-            tex = SDL_CreateTextureWithProperties(ren, p);
+            mv_tex = SDL_CreateTextureWithProperties(ren, p);
             SDL_DestroyProperties(p);
-            if (!tex) rt_log("movie: cannot create a %dx%d texture: %s", f->width, f->height, SDL_GetError());
-            else SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_LINEAR);
-            tex_w = f->width;
-            tex_h = f->height;
-            tex_fmt = fmt;
-            tex_cs = cs;
+            if (!mv_tex) rt_log("movie: cannot create a %dx%d texture: %s", mv_f->width, mv_f->height, SDL_GetError());
+            else SDL_SetTextureScaleMode(mv_tex, SDL_SCALEMODE_LINEAR);
+            mv_tex_w = mv_f->width;
+            mv_tex_h = mv_f->height;
+            mv_tex_fmt = fmt;
+            mv_tex_cs = cs;
         }
-        if (tex && fmt == SDL_PIXELFORMAT_NV12) {
-            SDL_UpdateNVTexture(tex, NULL, f->data[0], f->linesize[0], f->data[1], f->linesize[1]);
-        } else if (tex) {
-            SDL_UpdateYUVTexture(tex, NULL, f->data[0], f->linesize[0], f->data[1], f->linesize[1], f->data[2],
-                                 f->linesize[2]);
-        }
-        AVRational sar = f->sample_aspect_ratio;
-        aspect = (float)f->width / f->height * (sar.num > 0 && sar.den > 0 ? (float)av_q2d(sar) : 1.0f);
-        av_frame_unref(f);
+        if (mv_tex && fmt == SDL_PIXELFORMAT_NV12)
+            SDL_UpdateNVTexture(mv_tex, NULL, mv_f->data[0], mv_f->linesize[0], mv_f->data[1], mv_f->linesize[1]);
+        else if (mv_tex)
+            SDL_UpdateYUVTexture(mv_tex, NULL, mv_f->data[0], mv_f->linesize[0], mv_f->data[1], mv_f->linesize[1],
+                                 mv_f->data[2], mv_f->linesize[2]);
+        AVRational sar = mv_f->sample_aspect_ratio;
+        mv_aspect = (float)mv_f->width / mv_f->height * (sar.num > 0 && sar.den > 0 ? (float)av_q2d(sar) : 1.0f);
+        av_frame_unref(mv_f);
     }
-    if (tex) {
+    return 1;
+}
+
+int movie_draw(SDL_Renderer *ren) {
+    if (!movie_prepare(ren)) return 0;
+    if (mv_tex) {
         int ow, oh;
         SDL_GetCurrentRenderOutputSize(ren, &ow, &oh);
-        float w = (float)ow, h = w / aspect;
-        if (h > oh) { h = (float)oh; w = h * aspect; }
-        SDL_RenderTexture(ren, tex, NULL, &(SDL_FRect){(ow - w) / 2, (oh - h) / 2, w, h});
+        float w = (float)ow, h = w / mv_aspect;
+        if (h > oh) { h = (float)oh; w = h * mv_aspect; }
+        SDL_RenderTexture(ren, mv_tex, NULL, &(SDL_FRect){(ow - w) / 2, (oh - h) / 2, w, h});
+    }
+    return 1;
+}
+
+int movie_draw_rotated(SDL_Renderer *ren, const SDL_FRect *foot) {
+    if (!movie_prepare(ren)) return 0;
+    if (mv_tex) {
+        /* foot is the rotated 192x256 slot; the unrotated box is 256x192
+         * scaled, letterboxed to the video's aspect inside its height. */
+        float w = foot->h, h = w / mv_aspect;
+        if (h > foot->w) { h = foot->w; w = h * mv_aspect; }
+        SDL_FRect pre = {foot->x + (foot->w - w) / 2, foot->y + (foot->h - h) / 2, w, h};
+        SDL_RenderTextureRotated(ren, mv_tex, NULL, &pre, -90.0, NULL, SDL_FLIP_NONE);
     }
     return 1;
 }
@@ -336,6 +360,12 @@ static void play_audio(Player *p, AVFrame *f) {
         SDL_ResumeAudioStreamDevice(p->audio);
     }
     if (!p->audio) return;
+#ifdef __SWITCH2__
+    /* Audio Host counts movies as music: mute the host stream (without
+     * disturbing its clock) when the host is set to SFX only or No Sound. */
+    int hm = ns2_gameshare_host_audio_mode();
+    SDL_SetAudioStreamGain(p->audio, (hm == GS_AUDIO_MUSIC || hm == GS_AUDIO_BOTH) ? 1.0f : 0.0f);
+#endif
     int max = swr_get_out_samples(p->swr, f->nb_samples);
     float *buf = av_malloc((size_t)max * 2 * sizeof(float));
     if (!buf) return;
@@ -344,6 +374,22 @@ static void play_audio(Player *p, AVFrame *f) {
     int n = swr_convert(p->swr, outp, max, (void *)f->extended_data, f->nb_samples);
     if (n > 0 && SDL_PutAudioStreamData(p->audio, buf, n * 2 * (int)sizeof(float))) {
         p->audio_bytes += (uint64_t)n * 2 * sizeof(float);
+#ifdef __SWITCH2__
+        /* Movies count as music for GameShare. Convert the block the host just
+         * played into the guest's 48 kHz s16 format; the host stream is left
+         * exactly as it was. */
+        int gm = ns2_gameshare_guest_audio_mode();
+        if (gm == GS_AUDIO_MUSIC || gm == GS_AUDIO_BOTH) {
+            SDL_AudioSpec src = {SDL_AUDIO_F32, 2, p->audio_rate};
+            SDL_AudioSpec dst = {SDL_AUDIO_S16, 2, SPU_RATE};
+            int out_len = 0;
+            Uint8 *out = NULL;
+            if (SDL_ConvertAudioSamples(&src, (const Uint8 *)buf, n * 2 * (int)sizeof(float), &dst, &out, &out_len)) {
+                ns2_gameshare_queue_audio((const int16_t *)out, (uint32_t)(out_len / (2 * sizeof(int16_t))));
+                SDL_free(out);
+            }
+        }
+#endif
     }
     av_free(buf);
 }

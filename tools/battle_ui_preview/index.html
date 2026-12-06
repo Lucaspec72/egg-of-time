@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<title>Enhanced battle UI - memory-driven preview</title>
+<style>
+  body { background:#111; color:#ddd; font:14px system-ui; margin:20px }
+  img { image-rendering:pixelated; border:1px solid #444; width:682px; height:384px }
+  button { font:inherit; padding:6px 12px; margin-right:6px }
+  #name { font-weight:bold; margin-left:12px }
+</style>
+</head>
+<body>
+<h2>Enhanced battle UI - corner-only preview</h2>
+<p>Rendered by <code>battle_ui_mem_test</code> from synthetic game RAM. No bottom screen is read.
+   The black middle is the battle action; only the four corners carry UI.
+   Left/Right arrows or the buttons cycle the states.</p>
+<button onclick="go(-1)">&larr; Prev</button><button onclick="go(1)">Next &rarr;</button>
+<span id="name"></span><br>
+<img id="frame" alt="battle UI frame">
+<script>
+/* Only the current-layout frames. The version query makes the browser reload the PNGs
+ * instead of showing a cached render from the old grid layout. */
+const VER = "3";
+const names = ["idle","commands_a","commands_t","commands_i","commands_p2","techs","items","targets","results"];
+let i=0;
+function show(){
+  document.getElementById("frame").src = names[i] + ".png?v=" + VER;
+  document.getElementById("name").textContent = names[i] + "  (" + (i+1) + "/" + names.length + ")";
+}
+function go(d){ i=(i+d+names.length)%names.length; show(); }
+addEventListener("keydown",e=>{ if(e.key==="ArrowLeft")go(-1); if(e.key==="ArrowRight")go(1); });
+show();
+</script>
+</body>
+</html>
