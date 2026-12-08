@@ -1,8 +1,4 @@
-# Egg of Time
-
-[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/powerpudu)
-[![Get it on RecompStore](https://recompstore.com/assets/press/badge-dark.svg)](https://recompstore.com/)
-[![Listed on PlayPorted](https://playported.com/badge.svg)](https://playported.com/ports/943-chrono-trigger/)
+# Egg of Time NX2
 
 > [!WARNING]
 > **Nintendo Switch 2 build - unofficial AI-generated port**
@@ -10,7 +6,11 @@
 > affiliated with or endorsed by the original author. It has been tested on real Switch 2 hardware; as an
 > unofficial port, expect occasional bugs. Use at your own risk. For the supported PC releases, see below.
 
-**A native PC port of *Chrono Trigger* for Nintendo DS**, for Windows, Linux and macOS.
+[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/powerpudu)
+[![Get it on RecompStore](https://recompstore.com/assets/press/badge-dark.svg)](https://recompstore.com/)
+[![Listed on PlayPorted](https://playported.com/badge.svg)](https://playported.com/ports/943-chrono-trigger/)
+
+**A native PC port of *Chrono Trigger* for Nintendo DS**, for Windows, Linux, Android, macOS, and now, Switch 2.
 
 Egg of Time is not an emulator. It is a **static recompilation**: every function of the game's code is translated
 into C and compiled into a native program, with a small runtime standing in for the DS hardware. You get the DS
