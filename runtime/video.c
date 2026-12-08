@@ -392,7 +392,7 @@ void video_reset(void) {
     if (!strips_side_probe(5u * SDL_NS_PER_MS))
         rt_log("video: side render thread not responsive; drawing both engines inline");
     if (!present_lock) present_lock = SDL_CreateMutex();
-    render_check = SDL_getenv("EGG_RENDER_CHECK") != NULL, render_profile = SDL_getenv("EGG_RENDER_PROFILE") != NULL;
+    render_check = SDL_getenv("EGG_RENDER_CHECK") != NULL, render_profile = 1 /* LAGTEMP: per-phase us/s */;
     video_vramcnt_written();
 }
 

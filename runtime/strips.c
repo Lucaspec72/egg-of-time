@@ -15,6 +15,7 @@
 #include <SDL3/SDL.h>
 #include <stdatomic.h>
 
+#include "rt.h"
 #include "strips.h"
 
 #define SPIN_NS 200000  /* lines come every ~60 us while a frame draws; idle longer than this, sleep */
@@ -183,14 +184,15 @@ void strips_init(void) {
     int threads;
     const char *v = SDL_getenv("EGG_RENDER_THREADS");
     if (v && *v) threads = SDL_atoi(v);
-#ifdef __ANDROID__
-    else threads = SDL_GetNumLogicalCPUCores() - 1; /* the J7 (8 cores): 6 threads 45.9 fps, 7 48.4, 8 43.0 */
+#if defined(__ANDROID__) || defined(__SWITCH2__)
+    else threads = SDL_GetNumLogicalCPUCores() - 1; /* a console with cores to spare: use them (a phone's J7: 6 best) */
 #else
     /* A PC: the game thread and the side thread. More were no faster on a Core Ultra 7 258V (4 + 4 low-power
      * cores), and now and then Windows put the game thread on a low-power core, at a third of its speed. */
     else threads = 2;
 #endif
     threads = SDL_clamp(threads, 1, STRIPS_THREADS_MAX);
+    rt_log("LAGTEMP: render threads %d (cores %d)", threads, SDL_GetNumLogicalCPUCores());
     Uint64 t0 = SDL_GetTicksNS(), t1 = t0;
     for (int i = 0; i < 1000; i++) t1 = SDL_GetTicksNS();
     clock_slow = t1 - t0 > 1000 * CLOCK_SLOW_NS;
