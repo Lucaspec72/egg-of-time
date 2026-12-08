@@ -138,13 +138,6 @@ static void video_line_start(uint64_t abs_line) {
     uint32_t line = (uint32_t)(abs_line % RT_FRAME_LINES);
     uint16_t ds = io_get16(0x004);
     if (line == 192) {
-        /* LAGTEMP: a game-thread frame that took over 20 ms wall-clock (the DS frame is 16.7 ms). */
-        static Uint64 lag_prev_ns;
-        Uint64 lag_now_ns = SDL_GetTicksNS();
-        if (lag_prev_ns && lag_now_ns > lag_prev_ns && lag_now_ns - lag_prev_ns > 20000000u)
-            rt_log("LAGTEMP: game frame %llu took %u ms (zoom rows=%d)", (unsigned long long)rt_frame_count,
-                   (unsigned)((lag_now_ns - lag_prev_ns) / 1000000u), video_zoom_rows());
-        lag_prev_ns = lag_now_ns;
         rt_frame_count++;
         video_end_frame();
         cheevos_frame();

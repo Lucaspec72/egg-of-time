@@ -448,7 +448,6 @@ static int play_file(const char *path, int masked, uint32_t skip_keys) {
     Player p = {0};
     p.skip_keys = skip_keys;
     p.vstream = p.astream = -1;
-    rt_log("LAGTEMP: movie opening %s at %u ms", path, (unsigned)SDL_GetTicks());
     if (!open_input(&p, path, masked)) {
         rt_log("movie: cannot open %s", path);
         close_player(&p);
@@ -467,8 +466,7 @@ static int play_file(const char *path, int masked, uint32_t skip_keys) {
         return 0;
     }
     if (p.astream >= 0) p.adec = open_decoder(&p, p.astream, 0);
-    rt_log("LAGTEMP: movie ready at %u ms: %s (%dx%d %s)", (unsigned)SDL_GetTicks(), path,
-           p.vdec->width, p.vdec->height, p.vdec->codec->name);
+    rt_log("movie: playing %s (%dx%d %s)", path, p.vdec->width, p.vdec->height, p.vdec->codec->name);
 
     if (!lock) {
         lock = SDL_CreateMutex();

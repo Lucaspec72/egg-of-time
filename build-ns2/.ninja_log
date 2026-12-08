@@ -286,3 +286,44 @@
 2414	49476	1796742626232430200	Egg of Time.elf	3b9ca190c3680ac1
 49476	49761	1796742626801046200	ChronoTriggerEoT.nro	1c04744345e3a7a0
 49476	49761	1796742626801046200	/work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/ChronoTriggerEoT.nro	1c04744345e3a7a0
+1217	1672	1796743062115142000	CMakeFiles/eggoftime.dir/runtime/hw.o	33ede48b4253e73d
+1217	1683	1796743062123062500	CMakeFiles/eggoftime.dir/runtime/memory.o	c981f2ba838b7fee
+1226	2496	1796743063011750200	CMakeFiles/eggoftime.dir/runtime/steam_presence.o	42ebe4c0517f8b5a
+1223	2515	1796743063025263300	CMakeFiles/eggoftime.dir/runtime/ui_panel.o	8aaadb13fa0e5ca
+1224	2565	1796743063087431800	CMakeFiles/eggoftime.dir/runtime/auto_battle.o	9dd146c3ad70669f
+1216	2577	1796743063099433300	CMakeFiles/eggoftime.dir/runtime/code_hint.o	637e3657ed207882
+1209	2593	1796743063104974600	CMakeFiles/eggoftime.dir/runtime/strips.o	a3b11fea8c5bba1d
+1222	2629	1796743063156074000	CMakeFiles/eggoftime.dir/runtime/resume.o	8e65450fd2bae0b0
+1215	2639	1796743063167101500	CMakeFiles/eggoftime.dir/runtime/cheats.o	3fe33152e2b8e150
+1210	2663	1796743063190177500	CMakeFiles/eggoftime.dir/runtime/boot.o	93c6247b44902af3
+1215	2702	1796743063236321400	CMakeFiles/eggoftime.dir/runtime/card.o	f6f408e24e414d
+1219	2714	1796743063243318300	CMakeFiles/eggoftime.dir/runtime/patches.o	1b6f17c1b451b4ae
+1214	2806	1796743063350926500	CMakeFiles/eggoftime.dir/runtime/minimap.o	3bfb9b7955dda720
+1225	2830	1796743063373439900	CMakeFiles/eggoftime.dir/runtime/vpad.o	a0655f443c52d3ce
+1221	2955	1796743063510245900	CMakeFiles/eggoftime.dir/runtime/sched.o	7f1c3fbc39731cbb
+1225	3300	1796743063884982400	CMakeFiles/eggoftime.dir/runtime/steam_edges.o	1afa9e5ccdde655f
+1212	3480	1796743064081327100	CMakeFiles/eggoftime.dir/runtime/game_build.o	e845a6d03ef73442
+1686	3608	1796743064220691000	CMakeFiles/eggoftime.dir/runtime/local_achievements.o	d1a0f25d40bc989
+2597	3784	1796743064416315900	CMakeFiles/eggoftime.dir/runtime/ui_text.o	d8de4b762cb42829
+1208	3852	1796743064488910600	CMakeFiles/eggoftime.dir/runtime/main.o	68d81880cc0a843
+2583	3913	1796743064556611100	CMakeFiles/eggoftime.dir/runtime/ui_font.o	9a8cc44d8f9f5c9a
+1221	4001	1796743064651914800	CMakeFiles/eggoftime.dir/runtime/snd.o	4f7312b7e20ce354
+1676	4012	1796743064655910700	CMakeFiles/eggoftime.dir/runtime/steam_text.o	27397cf05978fdd8
+2522	4073	1796743064730606000	CMakeFiles/eggoftime.dir/runtime/shader.o	cb69f58e4fee8b25
+2962	4171	1796743064835818100	CMakeFiles/eggoftime.dir/work/Chrono_Trigger_EoT_NX2/cmake/ns2_analog.o	72528a1279db6ac0
+1218	4346	1796743065030784100	CMakeFiles/eggoftime.dir/runtime/sound_dump.o	cafd2dc0bb55e026
+2720	4384	1796743065074844100	CMakeFiles/eggoftime.dir/runtime/sound_mod.o	f02be761416dc43b
+1211	4440	1796743065131865000	CMakeFiles/eggoftime.dir/runtime/display.o	4fb54f509e5ba88e
+2669	4503	1796743065204495500	CMakeFiles/eggoftime.dir/runtime/movie.o	d768bad3e4d6bb80
+1212	4560	1796743065262186600	CMakeFiles/eggoftime.dir/runtime/gfx_font.o	7182df675133a6a4
+2704	4630	1796743065340350700	CMakeFiles/eggoftime.dir/runtime/music.o	168624ff1f662616
+2499	4722	1796743065439319900	CMakeFiles/eggoftime.dir/runtime/system_menu.o	e97692648c2a42ca
+2836	5099	1796743065851921800	CMakeFiles/eggoftime.dir/work/Chrono_Trigger_EoT_NX2/cmake/ns2_touch.o	d356d62cd6365520
+2808	5456	1796743066242941100	CMakeFiles/eggoftime.dir/runtime/cheevos.o	2a04fa70963bf5f8
+2568	5904	1796743066731367900	CMakeFiles/eggoftime.dir/runtime/single_screen.o	cc6af4f6b506ed7f
+2643	5910	1796743066735367800	CMakeFiles/eggoftime.dir/runtime/widescreen.o	a7a580e9f5e7e617
+3305	8267	1796743069307472800	CMakeFiles/eggoftime.dir/work/Chrono_Trigger_EoT_NX2/cmake/ns2_gameshare.o	ec45c5a05d1d73c2
+2633	12255	1796743070681915200	CMakeFiles/eggoftime.dir/runtime/video.o	3a08beffc9df79c6
+12257	53931	1796743112936434000	Egg of Time.elf	3b9ca190c3680ac1
+53932	54191	1796743113460712300	ChronoTriggerEoT.nro	1c04744345e3a7a0
+53932	54191	1796743113460712300	/work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/ChronoTriggerEoT.nro	1c04744345e3a7a0

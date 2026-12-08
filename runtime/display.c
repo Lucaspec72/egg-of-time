@@ -1760,13 +1760,6 @@ void display_frame(const uint32_t *const screens[3], const uint32_t *party, cons
     video_set_wide_margin(asked_margin);
     zoom_view(asked_guard, &asked_zoom_rows, &asked_zoom_margin);
     video_set_zoom(asked_zoom_rows, asked_zoom_margin);
-    { /* LAGTEMP: only when it changes, so the log says which mode each frame ran in */
-        static int logged_rows = -1, logged_margin = -1;
-        if (asked_zoom_rows != logged_rows || asked_zoom_margin != logged_margin) {
-            rt_log("LAGTEMP: zoom rows=%d margin=%d", asked_zoom_rows, asked_zoom_margin);
-            logged_rows = asked_zoom_rows, logged_margin = asked_zoom_margin;
-        }
-    }
     video_set_fill_sides(SETTING(SET_FILL));
     video_set_frameskip(SETTING(SET_FRAMESKIP));
     video_set_steam_edges(SETTING(SET_STEAM));

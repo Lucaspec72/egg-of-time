@@ -601,7 +601,7 @@ int main(int argc, char **argv) {
     Beat frame_beat = {0}, present_beat = {0};
     uint64_t present_period = SDL_NS_PER_SECOND / 60, presented_t = 0;
     /* EGG_LOG_FPS=1: log window frames and game frames (VBlanks) per second. */
-    int log_fps = 1 /* LAGTEMP: per-second fps */, presented = 0;
+    int log_fps = getenv("EGG_LOG_FPS") != NULL, presented = 0;
     Uint64 fps_at = SDL_GetTicks() + 1000, game_frames = rt_frame_count, drawn_from = 0; /* drawn: frames not skipped */
     /* Holding Exit game's key or button for EXIT_HOLD_MS quits. The message waits, as that button can also be pressed
      * (the gamepad's SELECT). */
@@ -643,13 +643,6 @@ int main(int argc, char **argv) {
     uint32_t pad_prev = 0;
     float tap_wx = 0, tap_wy = 0;
     while (running && !SDL_GetAtomicInt(&game_finished)) {
-        /* LAGTEMP: a host-side stall, logged only when it is long enough to be felt. */
-        static Uint64 lag_prev;
-        Uint64 lag_now = SDL_GetTicks();
-        if (lag_prev && lag_now > lag_prev && lag_now - lag_prev > 250)
-            rt_log("LAGTEMP: %u ms host gap at frame %llu", (unsigned)(lag_now - lag_prev),
-                   (unsigned long long)rt_frame_count);
-        lag_prev = lag_now;
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             display_event(&e);

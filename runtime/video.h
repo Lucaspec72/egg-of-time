@@ -44,7 +44,6 @@ void video_set_wide_margin(int margin);
 /* Zoom out, in the field and the world map: rows to draw above and below the top screen and the columns each side
  * to draw then (rows 0: none; any thread). */
 void video_set_zoom(int rows, int margin);
-int video_zoom_rows(void); /* LAGTEMP */
 /* Widescreen: in the field, the margins show the room's map repeated beyond a room narrower than the view
  * (1), or black (0, the default; any thread). */
 void video_set_fill_sides(int on);

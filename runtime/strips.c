@@ -15,7 +15,6 @@
 #include <SDL3/SDL.h>
 #include <stdatomic.h>
 
-#include "rt.h"
 #include "strips.h"
 
 #define SPIN_NS 200000  /* lines come every ~60 us while a frame draws; idle longer than this, sleep */
@@ -194,7 +193,6 @@ void strips_init(void) {
     else threads = 2;
 #endif
     threads = SDL_clamp(threads, 1, STRIPS_THREADS_MAX);
-    rt_log("LAGTEMP: render threads %d (cores %d)", threads, SDL_GetNumLogicalCPUCores());
     Uint64 t0 = SDL_GetTicksNS(), t1 = t0;
     for (int i = 0; i < 1000; i++) t1 = SDL_GetTicksNS();
     clock_slow = t1 - t0 > 1000 * CLOCK_SLOW_NS;

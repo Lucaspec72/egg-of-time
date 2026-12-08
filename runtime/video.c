@@ -392,7 +392,7 @@ void video_reset(void) {
     if (!strips_side_probe(5u * SDL_NS_PER_MS))
         rt_log("video: side render thread not responsive; drawing both engines inline");
     if (!present_lock) present_lock = SDL_CreateMutex();
-    render_check = SDL_getenv("EGG_RENDER_CHECK") != NULL, render_profile = 1 /* LAGTEMP: per-phase us/s */;
+    render_check = SDL_getenv("EGG_RENDER_CHECK") != NULL, render_profile = SDL_getenv("EGG_RENDER_PROFILE") != NULL;
     video_vramcnt_written();
 }
 
@@ -4470,8 +4470,6 @@ const VideoBottomTop *video_bottom_top(void) { return &shown_bottom_top; }
 int video_box_top(void) { return engines[(io_get16(0x304) >> 15) & 1 ? 0 : 1].box_top; }
 
 void video_set_wide_margin(int margin) { SDL_SetAtomicInt(&wide_margin, SDL_clamp(margin, 0, VIDEO_MARGIN_MAX)); }
-
-int video_zoom_rows(void) { return SDL_GetAtomicInt(&zoom_rows); }
 
 void video_set_zoom(int rows, int margin) {
     SDL_SetAtomicInt(&zoom_margin, SDL_clamp(margin, 0, VIDEO_MARGIN_MAX));
