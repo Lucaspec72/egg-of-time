@@ -4,18 +4,13 @@
 [![Get it on RecompStore](https://recompstore.com/assets/press/badge-dark.svg)](https://recompstore.com/)
 [![Listed on PlayPorted](https://playported.com/badge.svg)](https://playported.com/ports/943-chrono-trigger/)
 
-**A native port of *Chrono Trigger* for Nintendo DS**, for Windows, Linux, macOS and Nintendo Switch 2.
+> [!WARNING]
+> **Nintendo Switch 2 build - unofficial AI-generated port**
+> The Switch 2 support in this fork was created by AI (OpenCode), ported by **Lucaspec72**. It is unofficial - not
+> affiliated with or endorsed by the original author. It has been tested on real Switch 2 hardware; as an
+> unofficial port, expect occasional bugs. Use at your own risk. For the supported PC releases, see below.
 
-Egg of Time is not an emulator. It is a **static recompilation**: every function of the game's code is translated
-into C and compiled into a native program, with a small runtime standing in for the DS hardware. You get the DS
-version of the game running at native speed, with widescreen, high resolutions, high framerates, gamepad support
-and mods.
-
-> [!IMPORTANT]
-> **You need your own copy of the game.** Egg of Time contains no ROM, no game code and no game assets. The game
-> is built on your computer from your own ROM dump of *Chrono Trigger*. See [Your ROM](#your-rom).
-
-## Switch 2 port
+## Nintendo Switch 2
 
 The Switch 2 build is a separate package: a homebrew NRO installed as
 `sdmc:/switch/ChronoTriggerEoT/`. It runs the same runtime and recompiled game code as the PC releases, on
@@ -30,12 +25,19 @@ required to play.
 - **Console features.** Native touchscreen input; GameShare DS mode, where a second Nintendo Switch acts as the
   bottom screen and controller; experimental full analog movement (off by default); Steam music, cutscenes and
   translations read from a `steam/` folder on the SD card. No ROM, game code or game assets are bundled.
-- **Settings and logs.** The enhanced battle UI is not part of this build; the classic battle menu ships.
-  Aspect ratio offers Original, 5:3, 16:9 and Fit screen, Zoom out offers 90/85/77%, and Framerate offers
-  30/60/90/120 (above 60 smooths scrolling on the handheld's high-refresh panel). Diagnostics go to
-  `logs/eggoftime.log` and `logs/build.log`; include them with a bug report.
 
-The Switch 2 port was developed with AI assistance as well, under the direction of the port maintainer.
+---
+
+**A native PC port of *Chrono Trigger* for Nintendo DS**, for Windows, Linux and macOS.
+
+Egg of Time is not an emulator. It is a **static recompilation**: every function of the game's code is translated
+into C and compiled into a native program, with a small runtime standing in for the DS hardware. You get the DS
+version of the game running at native speed, with widescreen, high resolutions, high framerates, gamepad support
+and mods.
+
+> [!IMPORTANT]
+> **You need your own copy of the game.** Egg of Time contains no ROM, no game code and no game assets. The game
+> is built on your computer from your own ROM dump of *Chrono Trigger*. See [Your ROM](#your-rom).
 
 ## Disclaimers
 
