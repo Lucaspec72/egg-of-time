@@ -4,7 +4,7 @@
 [![Get it on RecompStore](https://recompstore.com/assets/press/badge-dark.svg)](https://recompstore.com/)
 [![Listed on PlayPorted](https://playported.com/badge.svg)](https://playported.com/ports/943-chrono-trigger/)
 
-**A native PC port of *Chrono Trigger* for Nintendo DS**, for Windows, Linux and macOS.
+**A native port of *Chrono Trigger* for Nintendo DS**, for Windows, Linux, macOS and Nintendo Switch 2.
 
 Egg of Time is not an emulator. It is a **static recompilation**: every function of the game's code is translated
 into C and compiled into a native program, with a small runtime standing in for the DS hardware. You get the DS
@@ -15,6 +15,28 @@ and mods.
 > **You need your own copy of the game.** Egg of Time contains no ROM, no game code and no game assets. The game
 > is built on your computer from your own ROM dump of *Chrono Trigger*. See [Your ROM](#your-rom).
 
+## Switch 2 port
+
+The Switch 2 build is a separate package: a homebrew NRO installed as
+`sdmc:/switch/ChronoTriggerEoT/`. It runs the same runtime and recompiled game code as the PC releases, on
+libounce/OunceVK with the Switch 2's CPU, renderer and audio. It needs a console with homebrew enabled; no PC is
+required to play.
+
+- **On-device building.** Put your own ROM dump in `rom/CT.nds` on the SD card and start the game. The NRO
+  contains TinyCC as a library and builds `game/eggoftime_game.so` from the ROM on the console itself, in a
+  few seconds, on the first start. The build is cached: later starts skip it, and it is repeated only when the
+  ROM, a translation patch or the NRO changes. The `kit/` folder shipped beside the NRO holds the compiler's
+  headers, runtime sources and the recompiler's data; keep it next to the NRO.
+- **Console features.** Native touchscreen input; GameShare DS mode, where a second Nintendo Switch acts as the
+  bottom screen and controller; experimental full analog movement (off by default); Steam music, cutscenes and
+  translations read from a `steam/` folder on the SD card. No ROM, game code or game assets are bundled.
+- **Settings and logs.** The enhanced battle UI is not part of this build; the classic battle menu ships.
+  Aspect ratio offers Original, 5:3, 16:9 and Fit screen, Zoom out offers 90/85/77%, and Framerate offers
+  30/60/90/120 (above 60 smooths scrolling on the handheld's high-refresh panel). Diagnostics go to
+  `logs/eggoftime.log` and `logs/build.log`; include them with a bug report.
+
+The Switch 2 port was developed with AI assistance as well, under the direction of the port maintainer.
+
 ## Disclaimers
 
 - This is an unofficial fan project, not affiliated with or endorsed by Square Enix or Nintendo.
@@ -22,8 +44,8 @@ and mods.
 - **No copyrighted game data is distributed.** You need your own copy of the game. Do not share the files made
   from it: `rom/`, `extract/`, `game/` and the generated code in `build/`.
 - **AI assistance:** this project was developed with Claude (Anthropic) through Claude Code. Claude did the
-  reverse-engineering analysis and wrote the recompiler, the runtime and the documentation, under the direction
-  of the repository owner.
+  reverse-engineering analysis and wrote the recompiler, the runtime, the documentation and the Switch 2 port,
+  under the direction of the repository owner.
 
 ## Save Editor
 
