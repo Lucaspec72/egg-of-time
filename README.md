@@ -10,24 +10,6 @@
 > affiliated with or endorsed by the original author. It has been tested on real Switch 2 hardware; as an
 > unofficial port, expect occasional bugs. Use at your own risk. For the supported PC releases, see below.
 
-## Nintendo Switch 2
-
-The Switch 2 build is a separate package: a homebrew NRO installed as
-`sdmc:/switch/ChronoTriggerEoT/`. It runs the same runtime and recompiled game code as the PC releases, on
-libounce/OunceVK with the Switch 2's CPU, renderer and audio. It needs a console with homebrew enabled; no PC is
-required to play.
-
-- **On-device building.** Put your own ROM dump in `rom/CT.nds` on the SD card and start the game. The NRO
-  contains TinyCC as a library and builds `game/eggoftime_game.so` from the ROM on the console itself, in a
-  few seconds, on the first start. The build is cached: later starts skip it, and it is repeated only when the
-  ROM, a translation patch or the NRO changes. The `kit/` folder shipped beside the NRO holds the compiler's
-  headers, runtime sources and the recompiler's data; keep it next to the NRO.
-- **Console features.** Native touchscreen input; GameShare DS mode, where a second Nintendo Switch acts as the
-  bottom screen and controller; experimental full analog movement (off by default); Steam music, cutscenes and
-  translations read from a `steam/` folder on the SD card. No ROM, game code or game assets are bundled.
-
----
-
 **A native PC port of *Chrono Trigger* for Nintendo DS**, for Windows, Linux and macOS.
 
 Egg of Time is not an emulator. It is a **static recompilation**: every function of the game's code is translated
