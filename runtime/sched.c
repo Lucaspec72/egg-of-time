@@ -142,8 +142,8 @@ static void video_line_start(uint64_t abs_line) {
         static Uint64 lag_prev_ns;
         Uint64 lag_now_ns = SDL_GetTicksNS();
         if (lag_prev_ns && lag_now_ns > lag_prev_ns && lag_now_ns - lag_prev_ns > 20000000u)
-            rt_log("LAGTEMP: game frame %llu took %u ms (line start)", (unsigned long long)rt_frame_count,
-                   (unsigned)((lag_now_ns - lag_prev_ns) / 1000000u));
+            rt_log("LAGTEMP: game frame %llu took %u ms (zoom rows=%d)", (unsigned long long)rt_frame_count,
+                   (unsigned)((lag_now_ns - lag_prev_ns) / 1000000u), video_zoom_rows());
         lag_prev_ns = lag_now_ns;
         rt_frame_count++;
         video_end_frame();

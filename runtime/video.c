@@ -208,6 +208,9 @@ typedef struct Engine {
     uint8_t solid_val[4];
     uint8_t frame_solid;     /* widescreen: BG0/BG1 one-tile overlays (solid_256) as the frame started */
     uint16_t open_backdrop;  /* widescreen: the backdrop as it last was while no window showed it alone (see mix) */
+    uint64_t mp_key[4], br_key[4]; /* cached full-map analyses (map_period, bg_rows_repeat) */
+    uint32_t mp_at[4], br_at[4];
+    uint8_t mp_val[4], br_val[4];
     uint8_t half_rows[4];    /* zoom out, this line: by BG, its 512x512 map's 256-row halves drawn 256 wide (half_256) */
     uint64_t half_key[4];    /* half_256's last answer by BG this frame, and the registers it was for */
     uint8_t half_val[4];
@@ -704,12 +707,17 @@ static uint16_t bg_entry(const Engine *e, int bg, uint32_t dispcnt, int x, int y
 
 /* Whether text BG bg shows the same rows again every period lines over the screen's lines: the game writes its ring
  * for those only, and the zoom out's rows above and below the screen read the rest of it (ws_bg_row_period). */
-static int bg_rows_repeat(const Engine *e, int bg, uint32_t dispcnt, int period) {
+static int bg_rows_repeat(Engine *e, int bg, uint32_t dispcnt, int period) {
     if (period <= 0 || period > SCREEN_H - 4 * 8) return 0;
+    uint16_t cnt = reg16(e, 0x08 + 2 * bg), hofs = reg16(e, 0x10 + 4 * bg), vofs = reg16(e, 0x12 + 4 * bg);
+    uint64_t key = (uint64_t)dispcnt << 48 | (uint64_t)cnt << 32 | (uint64_t)hofs << 16 | vofs | (uint32_t)period << 20;
+    if (e->br_key[bg] == key && (unsigned)(SDL_GetTicks() - e->br_at[bg]) < 100u) return e->br_val[bg];
+    int result = 1;
     for (int y = 0; y + period < SCREEN_H; y += 8)
         for (int x = 0; x < SCREEN_W; x += 8)
-            if (bg_entry(e, bg, dispcnt, x, y) != bg_entry(e, bg, dispcnt, x, y + period)) return 0;
-    return 1;
+            if (bg_entry(e, bg, dispcnt, x, y) != bg_entry(e, bg, dispcnt, x, y + period)) { result = 0; break; }
+    e->br_key[bg] = key, e->br_at[bg] = SDL_GetTicks(), e->br_val[bg] = (uint8_t)result;
+    return result;
 }
 
 /* Whether text BG bg's map lays its tiles out as one of the BGs in bgs does over the screen: where that BG has a tile
@@ -2151,10 +2159,13 @@ static int window_ellipse(int w, int y0, int y1, float cx, Ellipse *el) {
 /* The fewest tile rows (up to 12) after which the rows a text BG's map shows on the screen repeat, every column of
  * them the same tiles: a pattern tiled down the map (a triple tech's pillars on BG0), going on past the screen as it
  * repeats. 0 for a picture (Luminaire's orb, a smaller disc in the rows above it) or an affine BG. */
-static int map_period(const Engine *e, int bg, uint32_t dispcnt) {
+static int map_period(Engine *e, int bg, uint32_t dispcnt) {
     uint32_t mode = dispcnt & 7;
     if ((bg == 3 && mode >= 1 && mode <= 5) || (bg == 2 && mode >= 2 && mode <= 5)) return 0;
     uint16_t cnt = reg16(e, 0x08 + 2 * bg), hofs = reg16(e, 0x10 + 4 * bg) & 0x1FF, vofs = reg16(e, 0x12 + 4 * bg) & 0x1FF;
+    uint64_t key = (uint64_t)dispcnt << 48 | (uint64_t)cnt << 32 | (uint64_t)hofs << 16 | vofs;
+    key ^= (uint64_t)(uint16_t)beyond_first << 8 | (uint16_t)beyond_last;
+    if (e->mp_key[bg] == key && (unsigned)(SDL_GetTicks() - e->mp_at[bg]) < 100u) return e->mp_val[bg];
     uint32_t w = (cnt & 0x4000) ? 512 : 256, h = (cnt & 0x8000) ? 512 : 256, scr = ((cnt >> 8) & 0x1F) * 0x800u;
     if (e->id == 0) scr += ((dispcnt >> 27) & 7) * 0x10000u;
     enum { ROWS = SCREEN_H / 8 + 1, COLS = SCREEN_W / 8 + 1 };
@@ -2172,8 +2183,9 @@ static int map_period(const Engine *e, int bg, uint32_t dispcnt) {
     for (int p = 1; p <= 12 && r1 - r0 >= 2 * p; p++) { /* the pattern seen twice at least */
         int same = 1;
         for (int r = r0; same && r + p < r1; r++) same = !memcmp(ent[r], ent[r + p], sizeof ent[r]);
-        if (same) return p;
+        if (same) { e->mp_key[bg] = key, e->mp_at[bg] = SDL_GetTicks(), e->mp_val[bg] = (uint8_t)p; return p; }
     }
+    e->mp_key[bg] = key, e->mp_at[bg] = SDL_GetTicks(), e->mp_val[bg] = 0;
     return 0;
 }
 
@@ -4458,6 +4470,8 @@ const VideoBottomTop *video_bottom_top(void) { return &shown_bottom_top; }
 int video_box_top(void) { return engines[(io_get16(0x304) >> 15) & 1 ? 0 : 1].box_top; }
 
 void video_set_wide_margin(int margin) { SDL_SetAtomicInt(&wide_margin, SDL_clamp(margin, 0, VIDEO_MARGIN_MAX)); }
+
+int video_zoom_rows(void) { return SDL_GetAtomicInt(&zoom_rows); }
 
 void video_set_zoom(int rows, int margin) {
     SDL_SetAtomicInt(&zoom_margin, SDL_clamp(margin, 0, VIDEO_MARGIN_MAX));

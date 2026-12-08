@@ -225,3 +225,47 @@
 2675	49440	1796739161660478600	Egg of Time.elf	3b9ca190c3680ac1
 49440	49716	1796739162278168400	ChronoTriggerEoT.nro	1c04744345e3a7a0
 49440	49716	1796739162278168400	/work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/ChronoTriggerEoT.nro	1c04744345e3a7a0
+1313	1782	1796739740197705800	CMakeFiles/eggoftime.dir/runtime/hw.o	33ede48b4253e73d
+1313	1795	1796739740201706100	CMakeFiles/eggoftime.dir/runtime/memory.o	c981f2ba838b7fee
+1322	2595	1796739741080128100	CMakeFiles/eggoftime.dir/runtime/steam_presence.o	42ebe4c0517f8b5a
+1317	2617	1796739741106203200	CMakeFiles/eggoftime.dir/runtime/ui_panel.o	8aaadb13fa0e5ca
+1319	2639	1796739741126726500	CMakeFiles/eggoftime.dir/runtime/auto_battle.o	9dd146c3ad70669f
+1312	2678	1796739741165320800	CMakeFiles/eggoftime.dir/runtime/code_hint.o	637e3657ed207882
+1312	2737	1796739741237553100	CMakeFiles/eggoftime.dir/runtime/cheats.o	3fe33152e2b8e150
+1317	2758	1796739741257667100	CMakeFiles/eggoftime.dir/runtime/resume.o	8e65450fd2bae0b0
+1315	2805	1796739741310804300	CMakeFiles/eggoftime.dir/runtime/patches.o	1b6f17c1b451b4ae
+1311	2813	1796739741320867400	CMakeFiles/eggoftime.dir/runtime/card.o	f6f408e24e414d
+1304	2835	1796739741339864000	CMakeFiles/eggoftime.dir/runtime/boot.o	93c6247b44902af3
+1308	2910	1796739741425980000	CMakeFiles/eggoftime.dir/runtime/minimap.o	3bfb9b7955dda720
+1320	2934	1796739741447554000	CMakeFiles/eggoftime.dir/runtime/vpad.o	a0655f443c52d3ce
+1316	3039	1796739741564957100	CMakeFiles/eggoftime.dir/runtime/sched.o	7f1c3fbc39731cbb
+1322	3416	1796739741972914400	CMakeFiles/eggoftime.dir/runtime/steam_edges.o	1afa9e5ccdde655f
+1323	3618	1796739742199922200	CMakeFiles/eggoftime.dir/runtime/steam_text.o	27397cf05978fdd8
+1307	3660	1796739742241173900	CMakeFiles/eggoftime.dir/runtime/game_build.o	e845a6d03ef73442
+1789	3846	1796739742443668400	CMakeFiles/eggoftime.dir/runtime/local_achievements.o	d1a0f25d40bc989
+2686	3909	1796739742513367100	CMakeFiles/eggoftime.dir/runtime/ui_text.o	d8de4b762cb42829
+2643	4008	1796739742626249100	CMakeFiles/eggoftime.dir/runtime/ui_font.o	9a8cc44d8f9f5c9a
+1303	4026	1796739742641334600	CMakeFiles/eggoftime.dir/runtime/main.o	68d81880cc0a843
+1316	4131	1796739742756178100	CMakeFiles/eggoftime.dir/runtime/snd.o	4f7312b7e20ce354
+2597	4194	1796739742823878500	CMakeFiles/eggoftime.dir/runtime/shader.o	cb69f58e4fee8b25
+3045	4290	1796739742926993500	CMakeFiles/eggoftime.dir/work/Chrono_Trigger_EoT_NX2/cmake/ns2_analog.o	72528a1279db6ac0
+1799	7194	1796739743124138300	CMakeFiles/eggoftime.dir/runtime/system_menu.o	e97692648c2a42ca
+1314	7201	1796739743129136900	CMakeFiles/eggoftime.dir/runtime/sound_dump.o	cafd2dc0bb55e026
+2843	7277	1796739743217920900	CMakeFiles/eggoftime.dir/runtime/sound_mod.o	f02be761416dc43b
+1306	7297	1796739743234649200	CMakeFiles/eggoftime.dir/runtime/display.o	4fb54f509e5ba88e
+1308	7416	1796739743366792600	CMakeFiles/eggoftime.dir/runtime/gfx_font.o	7182df675133a6a4
+2808	7448	1796739743401396900	CMakeFiles/eggoftime.dir/runtime/movie.o	d768bad3e4d6bb80
+2816	7512	1796739743471054600	CMakeFiles/eggoftime.dir/runtime/music.o	168624ff1f662616
+2941	7982	1796739743982999500	CMakeFiles/eggoftime.dir/work/Chrono_Trigger_EoT_NX2/cmake/ns2_touch.o	d356d62cd6365520
+2912	8369	1796739744406413900	CMakeFiles/eggoftime.dir/runtime/cheevos.o	2a04fa70963bf5f8
+2620	8701	1796739744770231600	CMakeFiles/eggoftime.dir/runtime/single_screen.o	cc6af4f6b506ed7f
+2763	8782	1796739744856287500	CMakeFiles/eggoftime.dir/runtime/widescreen.o	a7a580e9f5e7e617
+3422	11342	1796739747648490300	CMakeFiles/eggoftime.dir/work/Chrono_Trigger_EoT_NX2/cmake/ns2_gameshare.o	ec45c5a05d1d73c2
+2739	12565	1796739748983119600	CMakeFiles/eggoftime.dir/runtime/video.o	3a08beffc9df79c6
+12568	56452	1796739793613391400	Egg of Time.elf	3b9ca190c3680ac1
+56453	56762	1796739794228721700	ChronoTriggerEoT.nro	1c04744345e3a7a0
+56453	56762	1796739794228721700	/work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/ChronoTriggerEoT.nro	1c04744345e3a7a0
+1298	7513	1796740261325279000	CMakeFiles/eggoftime.dir/runtime/video.o	3a08beffc9df79c6
+7517	53915	1796740305665275000	Egg of Time.elf	3b9ca190c3680ac1
+53916	54235	1796740306348876400	ChronoTriggerEoT.nro	1c04744345e3a7a0
+53916	54235	1796740306348876400	/work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/ChronoTriggerEoT.nro	1c04744345e3a7a0
