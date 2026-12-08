@@ -16,7 +16,7 @@
  * dsd, Zig and Python (kit/python/bin/python3), and links with -undefined dynamic_lookup. The library links against
  * nothing, its runtime symbols resolved from the executable (-rdynamic) when it is loaded.
  * A later start loads the library when game/build.id still matches, else builds it again (a new release whose
- * recompiler or runtime interface changed). The tools' output goes to game/build.log.
+ * recompiler or runtime interface changed). The tools' output goes to logs/build.log.
  * Android does the same with no tools of its own: steps 2 and 3 run in this process (rom_extract.c and
  * recomp_gen.c, C copies of dsd and recomp.py), step 4 runs TinyCC (libtcc.so in the APK's native library folder)
  * over the kit copied from the APK's assets (android_kit), and the library, in internal storage, is loaded by
@@ -946,7 +946,7 @@ static int build(const char *log_path, const char *rom_path) {
     if (!find_tools()) return 0;
     b.lock = SDL_CreateMutex();
     char game_dir[1024];
-    data_path(game_dir, sizeof game_dir, "game");
+    data_path(game_dir, sizeof game_dir, "logs"); /* all diagnostics live here (eggoftime.log, ns2_trace.log) */
     SDL_CreateDirectory(game_dir);
     game_path(game_dir, sizeof game_dir, "game");
     SDL_CreateDirectory(game_dir);
@@ -1000,6 +1000,23 @@ static int build(const char *log_path, const char *rom_path) {
         snprintf(msg, sizeof msg, "Building the game failed.\nThe details are in %s", log_path);
         rt_log("game build: FAILED after %u s; details in %s (SDL: %s)",
                (unsigned)((SDL_GetTicks() - start) / 1000), log_path, SDL_GetError());
+        /* The detail file is the only place the failure reason used to live, and testers
+         * send eggoftime.log: mirror its tail here. The reason is normally one line. */
+        size_t sz = 0;
+        char *detail = SDL_LoadFile(log_path, &sz);
+        if (detail) {
+            const char *s = detail + (sz > 2048 ? sz - 2048 : 0);
+            const char *nl = SDL_strchr(s, '\n');
+            if (nl) s = nl + 1; /* start on a line boundary */
+            while (*s) {
+                const char *e = SDL_strchr(s, '\n');
+                size_t len = e ? (size_t)(e - s) : SDL_strlen(s);
+                if (len) rt_log("game build detail: %.*s", (int)SDL_min(len, 512u), s);
+                if (!e) break;
+                s = e + 1;
+            }
+            SDL_free(detail);
+        }
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Egg of Time", msg, NULL);
         return 0;
     }
@@ -1064,7 +1081,7 @@ int game_build_prepare(const char *rom_arg) {
     kit_path(kit_id_path, sizeof kit_id_path, "kit/kit.id");
     game_path(lib, sizeof lib, GAME_LIBRARY);
     game_path(id_path, sizeof id_path, "game/build.id");
-    data_path(log_path, sizeof log_path, "game/build.log");
+    data_path(log_path, sizeof log_path, "logs/build.log");
 #ifdef __ANDROID__
     (void)kit_id_path;
     char *kit_id = android_kit(); /* the phone always builds the game: a release */
