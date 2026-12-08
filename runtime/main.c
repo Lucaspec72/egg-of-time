@@ -601,7 +601,7 @@ int main(int argc, char **argv) {
     Beat frame_beat = {0}, present_beat = {0};
     uint64_t present_period = SDL_NS_PER_SECOND / 60, presented_t = 0;
     /* EGG_LOG_FPS=1: log window frames and game frames (VBlanks) per second. */
-    int log_fps = getenv("EGG_LOG_FPS") != NULL, presented = 0;
+    int log_fps = 1 /* LAGTEMP: per-second fps */, presented = 0;
     Uint64 fps_at = SDL_GetTicks() + 1000, game_frames = rt_frame_count, drawn_from = 0; /* drawn: frames not skipped */
     /* Holding Exit game's key or button for EXIT_HOLD_MS quits. The message waits, as that button can also be pressed
      * (the gamepad's SELECT). */
@@ -643,6 +643,13 @@ int main(int argc, char **argv) {
     uint32_t pad_prev = 0;
     float tap_wx = 0, tap_wy = 0;
     while (running && !SDL_GetAtomicInt(&game_finished)) {
+        /* LAGTEMP: a host-side stall, logged only when it is long enough to be felt. */
+        static Uint64 lag_prev;
+        Uint64 lag_now = SDL_GetTicks();
+        if (lag_prev && lag_now > lag_prev && lag_now - lag_prev > 250)
+            rt_log("LAGTEMP: %u ms host gap at frame %llu", (unsigned)(lag_now - lag_prev),
+                   (unsigned long long)rt_frame_count);
+        lag_prev = lag_now;
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             display_event(&e);
@@ -1025,6 +1032,37 @@ int main(int argc, char **argv) {
                 display_message("Save data was restored from backup.", 6000);
                 nx2_save_recovered_from_backup = 0;
             }
+        }
+#endif
+#ifdef __SWITCH2__
+        /* The game's Extras menu has no single-screen composition: show both
+         * screens side by side with the bottom one on the LEFT while it is
+         * open, then restore the player's layout and screen order. Neither
+         * change is written to eggoftime.ini. */
+        {
+            static int extras_applied, extras_layout, extras_swap;
+            /* GameShare owns the layout while active: freeze the Extras state
+             * here, and let stop_session() restore the saved layout. On a
+             * guest disconnect the next frame resumes from the same state. */
+            if (ns2_gameshare_active()) goto extras_done;
+            /* Only make room for the Extras menu when the player's layout is
+             * a single screen; stacked/side/Tate already show both screens.
+             * Once applied, keep the override until Extras closes (the temp
+             * layout is side-by-side, so re-checking it would undo it). */
+            int extras = ss_extras_active() && (extras_applied || display_main_only());
+            if (extras != extras_applied) {
+                extras_applied = extras;
+                if (extras) {
+                    extras_layout = display_setting_get(SET_LAYOUT);
+                    extras_swap = display_screens_swap();
+                    display_setting_set_temp(SET_LAYOUT, 2); /* LAYOUT_SIDE */
+                    display_screens_swap_temp(1);             /* bottom screen left */
+                } else {
+                    display_setting_set_temp(SET_LAYOUT, extras_layout);
+                    display_screens_swap_temp(extras_swap);
+                }
+            }
+        extras_done:;
         }
 #endif
         /* Boot save check: its message is drawn on the DS bottom screen, so

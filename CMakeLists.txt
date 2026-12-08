@@ -131,7 +131,6 @@ set(RUNTIME_SOURCES
     runtime/shop_list.c
     runtime/equip_list.c
     runtime/game_list.c
-    runtime/extras_list.c
     runtime/touch_menu.c
     runtime/battle_scroll.c
     runtime/screen_fit.c
@@ -156,7 +155,7 @@ set(RUNTIME_SOURCES
     runtime/video.c
     runtime/sampler.c
     runtime/widescreen.c
-    runtime/movie_theater.c)
+)
 if(EGG_MEDIA)
     list(APPEND RUNTIME_SOURCES runtime/movie.c runtime/music.c runtime/sound_mod.c)
 else()

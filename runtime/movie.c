@@ -39,7 +39,6 @@
 #include "dispatch.h"
 #include "display.h"
 #include "movie.h"
-#include "single_screen.h"
 #include "rt.h"
 #include "steam_edges.h"
 #include "ui_text.h"
@@ -449,6 +448,7 @@ static int play_file(const char *path, int masked, uint32_t skip_keys) {
     Player p = {0};
     p.skip_keys = skip_keys;
     p.vstream = p.astream = -1;
+    rt_log("LAGTEMP: movie opening %s at %u ms", path, (unsigned)SDL_GetTicks());
     if (!open_input(&p, path, masked)) {
         rt_log("movie: cannot open %s", path);
         close_player(&p);
@@ -467,7 +467,8 @@ static int play_file(const char *path, int masked, uint32_t skip_keys) {
         return 0;
     }
     if (p.astream >= 0) p.adec = open_decoder(&p, p.astream, 0);
-    rt_log("movie: playing %s (%dx%d %s)", path, p.vdec->width, p.vdec->height, p.vdec->codec->name);
+    rt_log("LAGTEMP: movie ready at %u ms: %s (%dx%d %s)", (unsigned)SDL_GetTicks(), path,
+           p.vdec->width, p.vdec->height, p.vdec->codec->name);
 
     if (!lock) {
         lock = SDL_CreateMutex();
@@ -569,7 +570,7 @@ void rt_movie_play(CPU *cpu) {
     char path[1024];
     int masked;
     SDL_SetAtomicInt(&game_playing, 1);
-    if (cpu->resume_pc || !replacement(R[0], path, sizeof path, &masked) || !play_file(path, masked, KEY_START | ss_movie_skip_keys()))
+    if (cpu->resume_pc || !replacement(R[0], path, sizeof path, &masked) || !play_file(path, masked, KEY_START))
         game_movie_play(cpu);
     SDL_SetAtomicInt(&game_playing, 0);
 }
@@ -579,7 +580,6 @@ void rt_movie_play(CPU *cpu) {
 static void movie_play_scene(CPU *cpu);
 
 void rt_movie_play_scene(CPU *cpu) {
-    movie_theater_start();
     SDL_SetAtomicInt(&game_playing, 1);
     movie_play_scene(cpu);
     SDL_SetAtomicInt(&game_playing, 0);
@@ -593,7 +593,7 @@ static void movie_play_scene(CPU *cpu) {
     }
     uint32_t args[4] = {R[0], R[1], R[2], R[3]}, data = rt_r32(R[13]);
     if (args[1]) rt_call_game(cpu, args[1], 0, data, 0);
-    uint32_t skip_keys = args[2] == INTRO_FRAME ? 0xFFFu : KEY_START | ss_movie_skip_keys(); /* 0xFFF: every button */
+    uint32_t skip_keys = args[2] == INTRO_FRAME ? 0xFFFu : KEY_START; /* 0xFFF: every button */
     int played = play_file(path, masked, skip_keys);
     if (args[3]) rt_call_game(cpu, args[3], 0, data, 0);
     if (!played) { /* the game's own movie, from the start */

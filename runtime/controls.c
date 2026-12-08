@@ -146,6 +146,12 @@ int controls_held(SDL_Gamepad *pad, int action) {
  * their maker, as Steam shows them as Xbox pads. Handheld PCs with Xbox buttons (ROG Ally, Legion Go) are Xbox
  * pads to SDL, and so is a pad SDL can't tell. */
 static int family(SDL_Gamepad *pad) {
+#ifdef __SWITCH2__
+    /* Switch 2 pads are Nintendo-layout even when SDL reports an Xbox-like type:
+     * without this the new button icons mirror A/B and X/Y (faces themselves are correct). */
+    (void)pad;
+    return CTL_ICONS_NINTENDO;
+#endif
     const char *name = SDL_GetGamepadName(pad);
     if (SDL_GetGamepadVendor(pad) == 0x28DE || (name && SDL_strcasestr(name, "steam"))) return CTL_ICONS_STEAM;
     switch (SDL_GetGamepadType(pad)) {
@@ -238,7 +244,13 @@ void controls_set_icons(int i) {
     save();
 }
 
-int controls_icons_shown(void) { return icons != CTL_ICONS_AUTO ? icons : pad_family; }
+int controls_icons_shown(void) {
+#ifdef __SWITCH2__
+    return CTL_ICONS_NINTENDO; /* even a saved "xbox" preference must not mirror the faces here */
+#else
+    return icons != CTL_ICONS_AUTO ? icons : pad_family;
+#endif
+}
 
 const char *controls_icons_name(int i) {
     static const char *const names[CTL_ICONS_COUNT] = {"Auto", "Nintendo", "Xbox", "PlayStation", "Steam Deck"};

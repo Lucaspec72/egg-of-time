@@ -174,8 +174,9 @@ static Uint64 repeat_at, resume_until;
 static int row_shown(int i) {
     if (i == ROW_GAMESHARE) return 0; /* inserted after Layout, not by the numeric loop */
 #ifdef __SWITCH2__
-    /* No Steam folder picker, no PC dumping tools on the console. */
-    if (i == ROW_DUMP || i == ROW_DUMP_AUDIO) return 0;
+    /* No Steam folder picker, no PC dumping tools on the console;
+     * button icons are always Nintendo-layout and cannot be changed here. */
+    if (i == ROW_DUMP || i == ROW_DUMP_AUDIO || i == ROW_ICONS) return 0;
     if (gameshare_page) return i == SET_SECOND || i == SET_GS_HOST_AUDIO || i == SET_GAMESHARE_AUDIO || i == SET_GS_DELAY;
     /* Elsewhere the GameShare rows live on their own page. */
     if (i == SET_SECOND || i == SET_GS_HOST_AUDIO || i == SET_GAMESHARE_AUDIO || i == SET_GS_DELAY) return 0;
@@ -615,7 +616,7 @@ static const char *row_value(int i, int w) {
     float share;
 #ifdef __SWITCH2__
     if (i == SET_SECOND) return ui_text(ns2_gameshare_active() ? "Stop" : "Start");
-    if (i == ROW_GAMESHARE) return ui_text("A: Go to options");
+    if (i == ROW_GAMESHARE) return ui_text("{A} Go to options");
     if (i == ROW_STEAM) return ui_text("Loaded");
 #else
     if (i == ROW_STEAM) return ui_text("{A} Go to Config");

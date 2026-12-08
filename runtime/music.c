@@ -253,8 +253,8 @@ static Source *open_source(const char *path, int msu, SteamTrack *track, int qui
     int effect = track && !strncmp(path, "SE_", 3), k = effect ? (int)strtol(path + 3, NULL, 16) & 511 : 0;
     s->highpass = effect;
     if (!quiet && (!effect || !(logged[k / 8] & 1 << k % 8))) {
-        rt_log("%s: %s (%s, %d Hz, loop %lld-%lld)", track ? effect ? "steam sound" : "steam music" : "sound mod", path,
-               codec->name, s->rate, (long long)s->loop_start, (long long)s->loop_end);
+        rt_log("LAGTEMP: %s: %s (%s, %d Hz, loop %lld-%lld) at %u ms", track ? effect ? "steam sound" : "steam music" : "sound mod", path,
+               codec->name, s->rate, (long long)s->loop_start, (long long)s->loop_end, (unsigned)SDL_GetTicks());
         if (effect) logged[k / 8] |= (uint8_t)(1 << k % 8);
     }
     return s;
