@@ -13,6 +13,9 @@
 # Third-party tools downloaded locally
 /tools/dsd/
 
+# FetchContent clones third-party sources here (TinyCC): a nested repo, never commit it
+/build-ns2/_deps/
+
 # Local / generated
 __pycache__/
 *.pyc
