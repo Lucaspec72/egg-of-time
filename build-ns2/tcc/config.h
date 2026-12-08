@@ -1,0 +1,6 @@
+#define TCC_VERSION "0.9.28rc"
+#define CONFIG_TCCDIR "."
+#define CONFIG_TCC_SYSINCLUDEPATHS "{B}/include"
+#define CONFIG_TCC_LIBPATHS "{B}"
+#define CONFIG_TCC_CRTPREFIX "{B}"
+#define CONFIG_TCC_PIE 1

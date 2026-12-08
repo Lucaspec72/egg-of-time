@@ -88,6 +88,8 @@ void tmenu_layout(int w, int h, TmLayout *l) {
     l->rows_shown = l->list.h / ROW_H;
 }
 
+
+
 static void add_hit(UiRect r, int what, int index, int kind, int count) {
     if (T.nhits < MAX_HITS) T.hits[T.nhits++] = (Hit){r, {what, index}, kind, count};
 }

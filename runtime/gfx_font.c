@@ -612,6 +612,13 @@ static Font *font_at(uint32_t data) {
     return NULL;
 }
 
+/* The message capture (EGG_MSGCAP): every glyph the game draws, newest last - the enhanced UI's message bar
+ * reads the stream (the text, its window and the typewriter's timing). Written on the game thread, read on the
+ * display thread; a torn read of one entry is harmless for a capture. */
+typedef struct { uint32_t font, buf; int x, y, color, glyph; Uint64 at; } MsgCap;
+static MsgCap msg_caps[96];
+static int msg_cap_n, msg_cap_count = -1;
+
 void rt_font_draw_glyph(CPU *cpu) {
     /* an extra letter's number is always taken (a save state's text may hold one this session has not): past the
      * game's glyph table, its own routine would draw whatever lies there */
@@ -623,6 +630,18 @@ void rt_font_draw_glyph(CPU *cpu) {
     }
     uint32_t buf = R[1], wt = R[2], sp = R[13];
     int x = (int)rt_r16(sp), y = (int)rt_r16(sp + 4), color = (int)rt_r8(sp + 8);
+    { /* the capture: the ring always (the enhanced UI's message bar reads it), the log when EGG_MSGCAP is set */
+        MsgCap *c = &msg_caps[msg_cap_n++ % 96];
+        c->font = rt_r32(R[0]), c->buf = buf, c->x = x, c->y = y, c->color = color, c->glyph = (int)R[3];
+        c->at = SDL_GetTicks();
+        static int cap_on = -1;
+        if (cap_on < 0) { const char *e = getenv("EGG_MSGCAP"); cap_on = e && *e && SDL_strcmp(e, "0") != 0; }
+        if (cap_on && msg_cap_count < 3000) {
+            if (msg_cap_count < 0) msg_cap_count = 0;
+            msg_cap_count++;
+            rt_log("msgcap: font %08x buf %08x wt %u g%d c%d x%d y%d", c->font, buf, wt, c->glyph, color, x, y);
+        }
+    }
     Glyph *gl = glyph(f, (int)R[3]);
     if (!gl) {
         R[0] = 0;

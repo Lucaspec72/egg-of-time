@@ -12,11 +12,16 @@
 
 #include "elf_load.h"
 
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(__SWITCH2__)
 #include <elf.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <unistd.h>
+#ifdef __SWITCH2__
+#include <switch/kernel/jit.h> /* the code-memory aliasing the jit service provides (jit.h) */
+void armDCacheFlush(void *addr, size_t size);
+void armICacheInvalidate(void *addr, size_t size);
+#endif
 
 #ifdef __aarch64__
 typedef Elf64_Ehdr Ehdr;
@@ -54,16 +59,39 @@ struct ElfLib {
     size_t sym_count;
     const char *strs;
     uint8_t *file;  /* kept for the symbols */
+#ifdef __SWITCH2__
+    Jit jit;        /* the game library lives in a jit buffer: writable through map, executable through rx */
+    uintptr_t rx;   /* the executable view of the same memory */
+    struct { uintptr_t lo, hi; } text[8]; /* the library's code sections (link-time addresses) */
+    int texts;
+#endif
 };
 
 static ElfLib *refuse(ElfLib *lib, char *err, size_t n, const char *fmt, const char *what, long num) {
     SDL_snprintf(err, n, fmt, what, num);
     if (lib) {
+#ifdef __SWITCH2__
+        if (lib->rx) jitClose(&lib->jit);
+#endif
         if (lib->map) munmap(lib->map, lib->size);
         SDL_free(lib->file);
         SDL_free(lib);
     }
     return NULL;
+}
+
+/* The library runs from the executable view but lives in the writable one, and the code refers to its own
+ * functions by absolute address: a reference into a code section must therefore name the executable view's
+ * address (base + delta), one into data the writable view's (which stays mapped). Link-time addresses in
+ * hand (a symbol value or a relative relocation's addend), this answers with the address to store. */
+static uintptr_t adjusted(ElfLib *lib, uintptr_t va) {
+#ifdef __SWITCH2__
+    for (int i = 0; i < lib->texts; i++)
+        if (lib->text[i].lo <= va && va < lib->text[i].hi) return va + (lib->rx - lib->base);
+#else
+    (void)lib;
+#endif
+    return va;
 }
 
 static int relocate(ElfLib *lib, const Rel *rels, size_t count, void *(*resolve)(const char *), char *err, size_t n) {
@@ -83,7 +111,7 @@ static int relocate(ElfLib *lib, const Rel *rels, size_t count, void *(*resolve)
             }
             const Sym *y = &lib->syms[sym];
             if (y->st_shndx != SHN_UNDEF) {
-                s = lib->base + y->st_value;
+                s = lib->base + adjusted(lib, y->st_value);
             } else {
                 const char *name = lib->strs + y->st_name;
                 s = (uintptr_t)resolve(name);
@@ -96,7 +124,7 @@ static int relocate(ElfLib *lib, const Rel *rels, size_t count, void *(*resolve)
 #ifdef __aarch64__
         switch (type) {
         case R_AARCH64_NONE: break;
-        case R_AARCH64_RELATIVE: *where = lib->base + (uintptr_t)r->r_addend; break;
+        case R_AARCH64_RELATIVE: *where = lib->base + adjusted(lib, (uintptr_t)r->r_addend); break;
         case R_AARCH64_ABS64:
         case R_AARCH64_GLOB_DAT:
         case R_AARCH64_JUMP_SLOT: *where = s + (uintptr_t)r->r_addend; break;
@@ -139,9 +167,23 @@ ElfLib *elf_load(const char *path, void *(*resolve)(const char *name), char *err
     if (lo >= hi) return refuse(lib, err, n, "%s has no segments", path, 0);
     lo &= ~(page - 1), hi = (hi + page - 1) & ~(page - 1);
     lib->size = hi - lo;
+#ifdef __SWITCH2__
+    /* the Switch grants execute permission only through the jit service: the library lives in a jit
+     * buffer, writable through map and executable through rx, two views of the same physical pages.
+     * The loader never patches the code (every relocation targets the writable data), so the views
+     * agree once the relocations are in. */
+    if (jitCreate(&lib->jit, lib->size) != 0)
+        return refuse(lib, err, n, "cannot make %s's code memory", path, 0);
+    if (jitTransitionToWritable(&lib->jit) != 0)
+        return refuse(lib, err, n, "cannot make %s writable", path, 0);
+    lib->map = jitGetRwAddr(&lib->jit), lib->rx = (uintptr_t)jitGetRxAddr(&lib->jit);
+    memset(lib->map, 0, lib->size); /* real mmap hands out zeroed pages; the buffer's gaps read as zero */
+#else
     void *map = mmap(NULL, lib->size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (map == MAP_FAILED) return refuse(lib, err, n, "out of memory loading %s", path, 0);
-    lib->map = map, lib->base = (uintptr_t)map - lo;
+    lib->map = map;
+#endif
+    lib->base = (uintptr_t)lib->map - lo;
     const Dyn *dyn = NULL;
     for (int i = 0; i < eh->e_phnum; i++) {
         if (ph[i].p_type == PT_LOAD) memcpy((void *)(lib->base + ph[i].p_vaddr), lib->file + ph[i].p_offset, ph[i].p_filesz);
@@ -158,6 +200,14 @@ ElfLib *elf_load(const char *path, void *(*resolve)(const char *name), char *err
         lib->strs = (const char *)(lib->file + str->sh_offset);
     }
     if (!lib->syms) return refuse(lib, err, n, "%s has no symbol table", path, 0);
+#ifdef __SWITCH2__
+    for (int i = 0; i < eh->e_shnum && lib->texts < 8; i++) /* the code sections, for the address views */
+        if ((sh[i].sh_flags & SHF_EXECINSTR) && sh[i].sh_type == SHT_PROGBITS && sh[i].sh_size) {
+            lib->text[lib->texts].lo = sh[i].sh_addr;
+            lib->text[lib->texts].hi = sh[i].sh_addr + sh[i].sh_size;
+            lib->texts++;
+        }
+#endif
     uintptr_t rel = 0, relsz = 0, jmprel = 0, pltsz = 0;
     for (const Dyn *d = dyn; d->d_tag != DT_NULL; d++) {
         if (d->d_tag == REL_TAG) rel = d->d_un.d_ptr;
@@ -172,19 +222,31 @@ ElfLib *elf_load(const char *path, void *(*resolve)(const char *name), char *err
         (jmprel && !relocate(lib, (const Rel *)(lib->base + jmprel), pltsz / sizeof(Rel), resolve, why, sizeof why)))
         return refuse(lib, err, n, "%s", why, 0);
     /* each page's permissions: those of every segment on it */
+    uintptr_t code_lo = UINTPTR_MAX, code_hi = 0;
+    for (int i = 0; i < eh->e_phnum; i++) {
+        if (ph[i].p_type != PT_LOAD) continue;
+        if (ph[i].p_flags & PF_X) {
+            if (lib->base + ph[i].p_vaddr < code_lo) code_lo = lib->base + ph[i].p_vaddr;
+            if (lib->base + ph[i].p_vaddr + ph[i].p_memsz > code_hi) code_hi = lib->base + ph[i].p_vaddr + ph[i].p_memsz;
+        }
+    }
+#ifdef __SWITCH2__
+    /* the executable view is whole; publish the writable one over the code and invalidate the caches. */
+    if (code_lo < code_hi) {
+        armDCacheFlush(lib->map + (code_lo - lib->base), code_hi - code_lo);
+        if (jitTransitionToExecutable(&lib->jit) != 0)
+            return refuse(lib, err, n, "cannot make %s's code executable", path, 0);
+        armICacheInvalidate((void *)lib->rx + (code_lo - lib->base), code_hi - code_lo);
+    }
+#else
     size_t pages = lib->size / page;
     uint8_t *prot = SDL_calloc(pages ? pages : 1, 1);
     if (!prot) return refuse(lib, err, n, "out of memory%s", "", 0);
-    uintptr_t code_lo = UINTPTR_MAX, code_hi = 0;
     for (int i = 0; i < eh->e_phnum; i++) {
         if (ph[i].p_type != PT_LOAD) continue;
         int p = (ph[i].p_flags & PF_R ? PROT_READ : 0) | (ph[i].p_flags & PF_W ? PROT_WRITE : 0) | (ph[i].p_flags & PF_X ? PROT_EXEC : 0);
         uintptr_t a = (ph[i].p_vaddr - lo) / page, b = (ph[i].p_vaddr + ph[i].p_memsz - lo + page - 1) / page;
         for (uintptr_t k = a; k < b && k < pages; k++) prot[k] |= (uint8_t)p;
-        if (ph[i].p_flags & PF_X) {
-            if (lib->base + ph[i].p_vaddr < code_lo) code_lo = lib->base + ph[i].p_vaddr;
-            if (lib->base + ph[i].p_vaddr + ph[i].p_memsz > code_hi) code_hi = lib->base + ph[i].p_vaddr + ph[i].p_memsz;
-        }
     }
     int ok = 1;
     for (size_t k = 0; k < pages && ok;) {
@@ -196,6 +258,7 @@ ElfLib *elf_load(const char *path, void *(*resolve)(const char *name), char *err
     SDL_free(prot);
     if (!ok) return refuse(lib, err, n, "cannot make %s's code executable", path, 0);
     if (code_lo < code_hi) __builtin___clear_cache((char *)code_lo, (char *)code_hi);
+#endif
     return lib;
 }
 
@@ -207,7 +270,7 @@ void *elf_symbol(const ElfLib *lib, const char *name) {
     return NULL;
 }
 
-#else /* not Android: the system's loader is used */
+#else /* not Android and not Switch: the system's loader is used */
 
 ElfLib *elf_load(const char *path, void *(*resolve)(const char *name), char *err, size_t err_size) {
     (void)path, (void)resolve;

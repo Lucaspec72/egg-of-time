@@ -120,9 +120,6 @@ extern volatile int rt_touch_down, rt_touch_x, rt_touch_y; /* bottom-screen pixe
 extern CPU *rt_cur_cpu; /* CPU state of the running game thread */
 void rt_threads_run(void (*boot)(CPU *cpu)); /* runs the game; returns only when it stops */
 void rt_threads_log(void);                     /* racy snapshot of every thread's return stack */
-void nx2_trace(uint32_t addr, unsigned kind);  /* NX2 diagnostic ring buffer */
-void nx2_trace_dump(void);
-void nx2_trace_name(const char *name);
 extern int nx2_save_recovered_from_backup;
 extern _Atomic int nx2_front_end_active; /* only the game's save-check scene: frame-paced, run it fast */
 /* Calls a game function from runtime C code with arguments in r0-r2; returns r0. */

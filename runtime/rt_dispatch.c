@@ -8,50 +8,61 @@
 #include "rt.h"
 
 const RtGame *rt_game;
-static SDL_SharedObject *game_lib; /* held so it can be unloaded on quit */
-
-/* A small in-memory trace of the last game-code transitions. Dumped by the
- * startup watchdog; avoids logging every dispatch to SD during normal play. */
 #ifdef __SWITCH2__
-#define NX2_TRACE_N 128u
-static uint32_t nx2_trace_buf[NX2_TRACE_N];
-static unsigned nx2_trace_head;
-void nx2_trace(uint32_t addr, unsigned kind) {
-    nx2_trace_buf[nx2_trace_head] = (addr & ~3u) | (kind & 3u);
-    nx2_trace_head = (nx2_trace_head + 1) % NX2_TRACE_N;
-}
-void nx2_trace_name(const char *name) {
-    uint32_t h = 2166136261u;
-    if (name) while (*name) { h ^= (unsigned char)*name++; h *= 16777619u; }
-    nx2_trace(h, 6);
-}
-void nx2_trace_dump(void) {
-    rt_log("nx2 trace: last %u transitions (kind 1=call_addr 2=jump 3=wrapped 4=dispatch 5=halt 6=direct-call-hash)", NX2_TRACE_N);
-    for (unsigned i = 0; i < NX2_TRACE_N; i++) {
-        unsigned idx = (nx2_trace_head + i) % NX2_TRACE_N;
-        if (!nx2_trace_buf[idx]) continue;
-        rt_log("  %03u %08x k=%u", i, nx2_trace_buf[idx] & ~3u, nx2_trace_buf[idx] & 3u);
-    }
-}
+static const ElfLib *game_lib; /* held so it can be unloaded on quit */
+#else
+static SDL_SharedObject *game_lib; /* held so it can be unloaded on quit */
 #endif
 
-
-#ifdef __ANDROID__
-/* The phone builds the library with TinyCC, and Android's loader refuses it (elf_load.h): ours loads it, with the
- * runtime's symbols from libmain.so (this library) and the C library's from the process. */
+#if defined(__ANDROID__) || defined(__SWITCH2__)
+/* The phone and the Switch build the library with TinyCC, and the platform's loader refuses it (elf_load.h):
+ * ours loads it, with the runtime's symbols looked up in this program's own image. On Switch the image is the
+ * NRO the loader mapped: found by walking back from this function to its header, and its symbols are the ones
+ * the executable exports (the runtime's, and the C library's, statically linked in). */
 static void *runtime_symbol(const char *name) {
+#ifdef __SWITCH2__
+#include <switch2/runtime/dynlink.h>
+#endif
     static void *self;
+#ifdef __ANDROID__
     if (!self) self = dlopen("libmain.so", RTLD_NOW | RTLD_NOLOAD);
     void *p = self ? dlsym(self, name) : NULL;
     return p ? p : dlsym(RTLD_DEFAULT, name);
+#else
+    static DynlinkModule self_m;
+    if (!self_m.base) { /* find my own NRO image: the loader parsed it but gives no handles to user code,
+                         * so re-parse it. Per switch/nro.h the NRO header's magic is at image+0x10 and the
+                         * image's size at +0x18; the image's first byte is found by walking down the
+                         * memory regions with svcQueryMemory, which answers without faulting. */
+        extern unsigned int svcQueryMemory(void *info, void *page, unsigned long addr);
+        struct { unsigned long long addr, size; unsigned type, attr, perm, ipc, dev, pad; } info;
+        unsigned page;
+        uintptr_t p2 = (uintptr_t)(void *)&runtime_symbol & ~(uintptr_t)0xFFF;
+        for (int i = 0; i < 64 && p2; i++) {
+            if (svcQueryMemory(&info, &page, p2) != 0) break;
+            p2 = (uintptr_t)info.addr;
+            if ((info.perm & 1) && *(const volatile uint32_t *)(p2 + 0x10) == 0x304F524Eu) break; /* "NRO0" */
+            p2 = p2 < 0x1000 ? 0 : p2 - 0x1000; /* not the image's start: query the region before */
+        }
+        if (p2 && *(const volatile uint32_t *)(p2 + 0x10) == 0x304F524Eu) {
+            unsigned sz = *(const volatile uint32_t *)(p2 + 0x18);
+            DynlinkModule m;
+            if (dynlinkModuleOpen(&m, (const void *)p2, sz) == 0) self_m = m;
+        }
+        if (!self_m.base) return NULL;
+    }
+    const Elf64_Sym *y = dynlinkModuleFindSymbol(&self_m, name);
+    return y ? (void *)(self_m.base + y->st_value) : NULL;
+#endif
 }
 #endif
 
 int rt_game_load(const char *path, const char **error) {
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(__SWITCH2__)
     static char why[512];
     ElfLib *lib = elf_load(path, runtime_symbol, why, sizeof why);
     if (!lib) {
+        rt_log("game library: elf_load refused: %s", why);
         *error = why;
         return 0;
     }
@@ -84,16 +95,18 @@ int rt_game_load(const char *path, const char **error) {
 
 void rt_game_unload(void) {
     if (!game_lib) return;
+#if defined(__ANDROID__) || defined(__SWITCH2__)
+    game_lib = NULL;
+    rt_game = NULL;
+#else
     SDL_SharedObject *lib = game_lib;
     game_lib = NULL;
     rt_game = NULL;
     SDL_UnloadObject(lib);
+#endif
 }
 
 void rt_call_wrapped(CPU *cpu, const char *module, uint32_t addr) {
-#ifdef __SWITCH2__
-    nx2_trace(addr, 3);
-#endif
     for (unsigned i = 0; i < rt_game->wrapped_count; i++) {
         const RtWrapped *w = &rt_game->wrapped[i];
         if (w->addr == addr && !strcmp(w->module, module)) {
@@ -201,9 +214,6 @@ static __attribute__((noinline)) void call_unwindable_here(CPU *cpu, uint32_t ta
 }
 
 void rt_call_addr(CPU *cpu, uint32_t target) {
-#ifdef __SWITCH2__
-    nx2_trace(target, 1);
-#endif
     /* Hand-written code (whole modules) may return several frames up at once, as far as its caller: the Mobiclip
      * decoder's bit reader returns with `mov pc, r6`, a jump within the module that leaves its C frame, and the
      * decoder's last return then skips those frames. The call into that code needs an unwind point too (the
@@ -212,15 +222,11 @@ void rt_call_addr(CPU *cpu, uint32_t target) {
         call_unwindable_here(cpu, target);
         return;
     }
-    nx2_trace(target, 4);
     int dispatched = rt_dispatch(cpu, target);
     if (!dispatched) rt_fatal(cpu, "call to unknown code address 0x%08x", target);
 }
 
 void rt_jump(CPU *cpu, uint32_t target) {
-#ifdef __SWITCH2__
-    nx2_trace(target, 2);
-#endif
     if (cpu->ret_depth && ((target ^ cpu->ret_stack[cpu->ret_depth - 1]) & ~1u) == 0) {
         return; /* e.g. `pop {r3}; bx r3`: a return to the caller */
     }

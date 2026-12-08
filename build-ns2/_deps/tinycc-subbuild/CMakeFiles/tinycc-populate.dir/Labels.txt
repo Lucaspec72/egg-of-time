@@ -1,0 +1,14 @@
+# Target labels
+ tinycc-populate
+# Source files and their labels
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/CMakeFiles/tinycc-populate
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/CMakeFiles/tinycc-populate.rule
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/CMakeFiles/tinycc-populate-complete.rule
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/tinycc-populate-prefix/src/tinycc-populate-stamp/tinycc-populate-build.rule
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/tinycc-populate-prefix/src/tinycc-populate-stamp/tinycc-populate-configure.rule
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/tinycc-populate-prefix/src/tinycc-populate-stamp/tinycc-populate-download.rule
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/tinycc-populate-prefix/src/tinycc-populate-stamp/tinycc-populate-install.rule
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/tinycc-populate-prefix/src/tinycc-populate-stamp/tinycc-populate-mkdir.rule
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/tinycc-populate-prefix/src/tinycc-populate-stamp/tinycc-populate-patch.rule
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/tinycc-populate-prefix/src/tinycc-populate-stamp/tinycc-populate-test.rule
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/tinycc-populate-prefix/src/tinycc-populate-stamp/tinycc-populate-update.rule

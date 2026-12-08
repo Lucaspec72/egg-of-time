@@ -1,0 +1,3 @@
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/CMakeFiles/tinycc-populate.dir
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/CMakeFiles/edit_cache.dir
+/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/CMakeFiles/rebuild_cache.dir

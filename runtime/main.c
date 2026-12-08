@@ -11,7 +11,6 @@
 #include <windows.h>
 #endif
 
-#include "battle_list.h"
 #include "game_list.h"
 #include "battle_ui.h"
 #include "cheevos.h"
@@ -108,10 +107,31 @@ static void find_dirs(void) {
     SDL_free(text);
 }
 #else
+/* egg_env.txt next to the program (the Android branch reads its data folder's): its lines set environment
+ * variables, for the bring-up aids (EGG_SHOTS, EGG_UI_SHOTS...). */
+static void read_egg_env(void) {
+    char path[1100];
+    snprintf(path, sizeof path, "%segg_env.txt", data_dir);
+    char *text = SDL_LoadFile(path, NULL);
+    for (char *line = text, *next; line && *line; line = next) {
+        next = line + strcspn(line, "\r\n");
+        if (*next) *next++ = 0;
+        while (*next == '\r' || *next == '\n') next++;
+        char *eq = strchr(line, '=');
+        if (eq && line[0] != '#') {
+            *eq = 0;
+            SDL_setenv_unsafe(line, eq + 1, 1);
+            SDL_SetEnvironmentVariable(SDL_GetEnvironment(), line, eq + 1, true);
+        }
+    }
+    SDL_free(text);
+}
+
 static void find_dirs(void) {
     const char *base = SDL_GetBasePath();
     snprintf(install_dir, sizeof install_dir, "%s", base ? base : "");
     snprintf(data_dir, sizeof data_dir, "%s", install_dir);
+    read_egg_env();
 #ifdef __APPLE__
     /* A macOS app bundle (its Resources folder is the install folder) must stay unchanged: its signature covers it. */
     if (!strstr(install_dir, ".app/Contents/")) return;
@@ -771,15 +791,12 @@ int main(int argc, char **argv) {
                 bui_on_list = act == BUI_HIT_ENTRY, bui_entry = bui_on_list ? bx : -1;
                 if (act == BUI_HIT_TOUCH || act == BUI_HIT_SWITCH) bui_bx = bx, bui_by = by, bui_state = display_battle_state();
             }
-            if (battle_list_finger(1, bui_on_list, row, now_ms)) bui_tap = 0;
-            else if (act == BUI_HIT_RUN || act == BUI_HIT_BACK) bui_action = act;
+            if (act == BUI_HIT_RUN || act == BUI_HIT_BACK) bui_action = act;
         } else if (battle_ui) {
-            battle_list_finger(0, 0, 0, now_ms);
-            if (bui_pressed && bui_tap && bui_entry >= 0) { /* an entry: chosen first (battle_list_touch) */
-                battle_list_pick(bui_entry);
-                bui_tap = 0;
-            } else if (bui_pressed && bui_tap && bui_cmd >= 0) { /* a command: the game's cursor on it, then A */
-                battle_list_command(bui_cmd);
+            if (bui_pressed && bui_tap && bui_cmd >= 0) { /* a command: the game's cursor on it, then A */
+#if EGG_BATTLE_UI
+                bui2_command(bui_cmd);
+#endif
                 bui_cmd_wait = 1, bui_a_tries = 0, bui_tap = 0;
             } else if (bui_pressed && bui_tap) { /* released without moving: the tap's touch */
                 bui_tx = bui_bx, bui_ty = bui_by, bui_touch_until = now_ms + TAP_MS, bui_touch_from = shown_serial;
@@ -793,7 +810,11 @@ int main(int argc, char **argv) {
                 bui_wait = 0;
             }
         }
-        if (battle_ui && bui_cmd_wait && battle_list_command_written()) /* written: A, held as a touch would be */
+        if (battle_ui && bui_cmd_wait
+#if EGG_BATTLE_UI
+            && bui2_command_written() /* written: A, held as a touch would be */
+#endif
+        )
             bui_cmd_wait = 0, bui_a_from = shown_serial, bui_a_until = now_ms + TAP_MS, bui_a_ms = 1;
         else if (battle_ui && bui_a_ms && now_ms >= bui_a_until && shown_serial >= bui_a_from + HOLD_FRAMES + SECOND_FRAMES) {
             /* not taken (the game drops input while a monster acts): A again, while the commands stay */
@@ -802,11 +823,6 @@ int main(int argc, char **argv) {
             else bui_a_ms = 0;
         }
         if (!battle_ui) bui_cmd_wait = 0, bui_a_ms = 0;
-        int lbx, lby;
-        if (battle_ui && battle_list_touch(&lbx, &lby)) { /* the entry tapped is chosen: its touch */
-            bui_bx = bui_tx = lbx, bui_by = bui_ty = lby, bui_state = display_battle_state(), bui_tries = bui_wait = 0;
-            bui_touch_until = now_ms + TAP_MS, bui_touch_from = shown_serial, bui_tapped = 1;
-        }
         if (battle_ui && bui_touch_until && (now_ms < bui_touch_until || shown_serial < bui_touch_from + HOLD_FRAMES))
             touching = 1, tx_ = bui_tx, ty_ = bui_ty;
         bui_pressed = battle_ui && down;

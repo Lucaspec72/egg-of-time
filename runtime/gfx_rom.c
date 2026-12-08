@@ -40,7 +40,10 @@ uint32_t gfx_le32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (ui
 
 static void add_file(const char *path, const uint8_t *rom, size_t rom_size, uint32_t fat, uint32_t id) {
     uint32_t start = le32(rom + fat + id * 8), end = le32(rom + fat + id * 8 + 4);
-    if (start > end || end > rom_size || strlen(path) >= sizeof files->path) return;
+    if (start > end || strlen(path) >= sizeof files->path) return;
+    if (end > rom_size) { /* the served files (Steam text, translation mods) live past the ROM's end */
+        if (!rt_rom.more || start < rt_rom.more_at || end > rt_rom.more_at + rt_rom.more_size) return;
+    }
     if (file_count == file_cap) {
         file_cap = file_cap ? file_cap * 2 : 1024;
         files = realloc(files, (size_t)file_cap * sizeof *files);
@@ -86,6 +89,14 @@ int gfx_list_files(void) {
 }
 
 const GfxFile *gfx_file(int i) { return i >= 0 && i < file_count ? &files[i] : NULL; }
+
+const uint8_t *gfx_rom_bytes(const GfxFile *f) {
+    if (f->offset < rt_rom.size) return rt_rom.data + f->offset;
+    if (rt_rom.more && f->offset >= rt_rom.more_at &&
+        (uint64_t)f->offset + f->size <= (uint64_t)rt_rom.more_at + rt_rom.more_size)
+        return rt_rom.more + (f->offset - rt_rom.more_at);
+    return NULL;
+}
 
 const GfxFile *gfx_find(const char *path) {
     for (int i = 0; i < file_count; i++) {
@@ -187,7 +198,8 @@ static int known(const uint8_t *d, uint32_t n) {
 }
 
 GfxBlob gfx_open(const GfxFile *f) {
-    GfxBlob b = {rt_rom.data + f->offset, f->size, NULL, 0};
+    const uint8_t *d = gfx_rom_bytes(f);
+    GfxBlob b = {d, d ? f->size : 0, NULL, 0};
     while (b.levels < 3 && !known(b.data, b.size)) {
         uint32_t n;
         uint8_t *u = gfx_lz10(b.data, b.size, &n);
@@ -217,7 +229,8 @@ static void grey(GfxPalette *p, int bpp8) {
 }
 
 int gfx_palette_colors(const GfxFile *f, uint32_t *offset, uint32_t *count) {
-    const uint8_t *d = rt_rom.data + f->offset;
+    const uint8_t *d = gfx_rom_bytes(f);
+    if (!d) return 0;
     uint32_t n = f->size;
     if (n >= 0x28 && !memcmp(d, "RLCN", 4) && !memcmp(d + 0x10, "TTLP", 4)) {
         uint32_t size = le32(d + 0x20), off = 0x18 + le32(d + 0x24);

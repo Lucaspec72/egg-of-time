@@ -62,6 +62,25 @@ rule CXX_EXECUTABLE_LINKER__eggoftime_Release
 #############################################
 # Rule for compiling C files.
 
+rule C_COMPILER__tcc_unscanned_Release
+  depfile = $DEP_FILE
+  deps = gcc
+  command = ${LAUNCHER}${CODE_CHECK}/opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc $DEFINES $INCLUDES $FLAGS -MD -MT $out -MF $DEP_FILE -o $out -c $in
+  description = Building C object $out
+
+
+#############################################
+# Rule for linking C static library.
+
+rule C_STATIC_LIBRARY_LINKER__tcc_Release
+  command = $PRE_LINK && /usr/bin/cmake -E rm -f $TARGET_FILE && /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc-ar qc $TARGET_FILE $LINK_FLAGS $in && /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc-ranlib $TARGET_FILE && $POST_BUILD
+  description = Linking C static library $TARGET_FILE
+  restat = $RESTAT
+
+
+#############################################
+# Rule for compiling C files.
+
 rule C_COMPILER__strips_test_unscanned_Release
   depfile = $DEP_FILE
   deps = gcc
@@ -111,44 +130,6 @@ rule C_COMPILER__resume_test_unscanned_Release
 # Rule for linking C executable.
 
 rule C_EXECUTABLE_LINKER__resume_test_Release
-  command = $PRE_LINK && /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc $FLAGS $LINK_FLAGS $in -o $TARGET_FILE $LINK_PATH $LINK_LIBRARIES && $POST_BUILD
-  description = Linking C executable $TARGET_FILE
-  restat = $RESTAT
-
-
-#############################################
-# Rule for compiling C files.
-
-rule C_COMPILER__battle_ui_test_unscanned_Release
-  depfile = $DEP_FILE
-  deps = gcc
-  command = ${LAUNCHER}${CODE_CHECK}/opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc $DEFINES $INCLUDES $FLAGS -MD -MT $out -MF $DEP_FILE -o $out -c $in
-  description = Building C object $out
-
-
-#############################################
-# Rule for linking C executable.
-
-rule C_EXECUTABLE_LINKER__battle_ui_test_Release
-  command = $PRE_LINK && /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc $FLAGS $LINK_FLAGS $in -o $TARGET_FILE $LINK_PATH $LINK_LIBRARIES && $POST_BUILD
-  description = Linking C executable $TARGET_FILE
-  restat = $RESTAT
-
-
-#############################################
-# Rule for compiling C files.
-
-rule C_COMPILER__battle_ui_mem_test_unscanned_Release
-  depfile = $DEP_FILE
-  deps = gcc
-  command = ${LAUNCHER}${CODE_CHECK}/opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc $DEFINES $INCLUDES $FLAGS -MD -MT $out -MF $DEP_FILE -o $out -c $in
-  description = Building C object $out
-
-
-#############################################
-# Rule for linking C executable.
-
-rule C_EXECUTABLE_LINKER__battle_ui_mem_test_Release
   command = $PRE_LINK && /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc $FLAGS $LINK_FLAGS $in -o $TARGET_FILE $LINK_PATH $LINK_LIBRARIES && $POST_BUILD
   description = Linking C executable $TARGET_FILE
   restat = $RESTAT

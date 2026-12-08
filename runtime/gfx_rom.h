@@ -24,6 +24,9 @@ uint32_t gfx_le32(const uint8_t *p);
 int gfx_list_files(void);
 const GfxFile *gfx_file(int i);
 const GfxFile *gfx_find(const char *path);
+/* A file's bytes: in the ROM, or past its end when served (steam_text.c: the Steam text, a translation mod);
+ * NULL when out of both ranges. */
+const uint8_t *gfx_rom_bytes(const GfxFile *f);
 int gfx_ends_with(const char *s, const char *end);
 
 GfxBlob gfx_open(const GfxFile *f);

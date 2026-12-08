@@ -42,6 +42,69 @@
 #include "dispatch.h"
 #include "display.h"
 #include "game_build.h"
+
+#ifdef __SWITCH2__
+#include <libtcc.h>      /* TinyCC in process (the Switch has no child processes to run tools) */
+#include <unistd.h>      /* chdir: the build's paths to TinyCC are relative (no colons) */
+#include <fcntl.h>       /* the open() probe: TinyCC reads files with open(), not fopen */
+#include "recomp.h"      /* RT_API_VERSION: the game library must match the runtime's interface */
+/* TinyCC's -run memory mode (tccrun.c) wants mmap and friends; newlib on Switch has none, and the mode is
+ * never used here (the game library goes to a file, elf_load.c reads it back). The stubs keep the link. */
+/* its dl paths too: the symbols come from this executable at load time (elf_load.c), never from a system dl */
+void *dlopen(const char *name, int mode) {
+    (void)name, (void)mode;
+    return (void *)0;
+}
+/* TinyCC's -run mode installs exception handlers (tccrun.c); the mode is never used here, but
+ * --export-dynamic keeps its symbols alive, so the link needs these. No-ops: nothing calls them. */
+int sigaction(int sig, const void *act, void *old) {
+    (void)sig, (void)act, (void)old;
+    return -1;
+}
+int sigprocmask(int how, const void *set, void *old) {
+    (void)how, (void)set, (void)old;
+    return -1;
+}
+void *dlsym(void *handle, const char *name) {
+    (void)handle, (void)name;
+    return (void *)0;
+}
+int dlclose(void *handle) {
+    (void)handle;
+    return 0;
+}
+const char *dlerror(void) {
+    return 0;
+}
+/* elf_load.c maps the game library through the jit service on Switch (runtime/elf_load.c); nothing here
+ * calls mmap. TinyCC's -run mode (tccrun.c) wants the symbols, and --export-dynamic keeps its code alive,
+ * so the stubs keep the link; the mode is never used (the game library goes to a file). */
+void *mmap(void *addr, size_t length, int prot, int flags, int fd, long offset) {
+    (void)addr, (void)length, (void)prot, (void)flags, (void)fd, (void)offset;
+    return (void *)-1;
+}
+int mprotect(void *addr, size_t length, int prot) {
+    (void)addr, (void)length, (void)prot;
+    return -1;
+}
+int munmap(void *addr, size_t length) {
+    (void)addr, (void)length;
+    return 0;
+}
+typedef struct { uint64_t pc, sp, regs[31]; } stub_mcontext_t;
+typedef struct { stub_mcontext_t uc_mcontext; uint64_t extra[32]; } ucontext_t;
+int getcontext(ucontext_t *uc) {
+    (void)uc;
+    return 0;
+}
+int setcontext(const ucontext_t *uc) {
+    (void)uc;
+    return 0;
+}
+void makecontext(ucontext_t *uc, void (*fn)(void), int argc, ...) {
+    (void)uc, (void)fn, (void)argc;
+}
+#endif
 #include "recomp_gen.h"
 #include "rom_extract.h"
 #include "rt.h"
@@ -389,6 +452,7 @@ static int load_rom(const char *rom_arg, int release) {
         if (!ok) {
             char msg[1200];
             snprintf(msg, sizeof msg, "Cannot load the ROM '%s'.\nUsage: \"Egg of Time\" [path/to/rom.nds]", rom);
+            rt_log("rom: CANNOT LOAD '%s' (SDL: %s)", rom, SDL_GetError());
             fprintf(stderr, "%s\n", msg);
             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Egg of Time", msg, NULL);
         }
@@ -455,7 +519,9 @@ static int cc_command(const char **args) {
 
 /* Finds the tools: the kit's on Windows, the system's on Linux; 0 (and tells the player) if one is missing. */
 static int find_tools(void) {
-#ifdef __ANDROID__
+#ifdef __SWITCH2__
+    return 1; /* the compiler is a library in this very executable */
+#elif defined(__ANDROID__)
     /* libtcc.so, beside libmain.so (this library) in the APK's native library folder: the one place Android lets an
      * app run a program from. */
     Dl_info info;
@@ -651,6 +717,18 @@ static void remove_tree(const char *dir) {
     SDL_RemovePath(dir);
 }
 
+/* TinyCC's errors, straight into the build's log (there is no tcc_get_error in this version). */
+static void build_tcc_error(void *opaque, const char *msg) {
+    (void)opaque;
+    log_text("TCC: ", 5); /* a marker: the callback fired at all */
+    if (msg) {
+        size_t n = strlen(msg);
+        log_text(msg, n);
+        if (!n || msg[n - 1] != '\n') log_text("\n", 1);
+        rt_log("TCC: %s", msg); /* the other sink: rules a broken build.log out */
+    }
+}
+
 /* The whole build (its own thread); sets b.failed or writes the library. */
 static int SDLCALL build_thread(void *unused) {
     (void)unused;
@@ -665,7 +743,7 @@ static int SDLCALL build_thread(void *unused) {
     remove_tree(work);
     SDL_CreateDirectory(obj);
 
-#ifdef __ANDROID__ /* dsd and recomp.py's C copies, in this process, from the ROM in memory (translations applied) */
+#if defined(__ANDROID__) || defined(__SWITCH2__) /* dsd and recomp.py's C copies, in this process, from the ROM in memory (translations applied) */
     (void)dsd, (void)recomp, (void)extract;
     set_step("Reading the game from the ROM");
     RomImage img;
@@ -699,6 +777,121 @@ static int SDLCALL build_thread(void *unused) {
     set_step("Compiling the game");
     b.sources = SDL_GlobDirectory(gen, "*.c", 0, &b.source_count);
     if (!b.sources || !b.source_count) goto fail;
+#ifdef __SWITCH2__
+    /* TinyCC in this process: every generated file into one state, TinyCC's own runtime support along, then
+     * the game library out as one ELF. No child processes (the Switch has none), no object files to link.
+     *
+     * All paths TinyCC sees are RELATIVE: it splits include and library paths on ':' (PATHSEP), and the
+     * console's device prefix "sdmc:" carries exactly that colon - an absolute path was being cut into the
+     * useless fragment "sdmc" and a device-less "/switch/..." that cannot resolve. The build chdir()s to the
+     * data root, and every path after that is colon-free. */
+    {
+        char root[1024], cwd[1024];
+        data_path(root, sizeof root, "");
+        if (chdir(root) < 0) {
+            n = snprintf(line, sizeof line, "cannot enter the data folder %s\n", root);
+            log_text(line, (size_t)n);
+            goto fail;
+        }
+        if (!getcwd(cwd, sizeof cwd)) snprintf(cwd, sizeof cwd, "(getcwd failed)");
+        n = snprintf(line, sizeof line, "chdir %s -> cwd %s\n", root, cwd);
+        log_text(line, (size_t)n);
+        {
+            int fd = open("kit/include/tccdefs.h", O_RDONLY); /* the relative open TinyCC will do */
+            n = snprintf(line, sizeof line, "relative open kit/include/tccdefs.h: %d\n", fd);
+            log_text(line, (size_t)n);
+            if (fd >= 0) close(fd);
+        }
+        extern const char *tcc_data_prefix; /* the patched _tcc_open fallback */
+        tcc_data_prefix = root;
+    }
+    TCCState *tcc = tcc_new();
+    if (!tcc) {
+        n = snprintf(line, sizeof line, "out of memory for the compiler\n");
+        log_text(line, (size_t)n);
+        goto fail;
+    }
+    const char *tcc_file = NULL; /* the file in flight (its name logged at the failure) */
+    char line2[1200];
+    tcc_set_error_func(tcc, NULL, build_tcc_error); /* FIRST: the setup's own errors must be seen */
+    /* The options BEFORE the output type: -nostdlib makes its crt-file search skip itself (crti.o/crtbegin.o
+     * are not shipped, and the runtime supplies everything at load time). */
+    n = snprintf(line, sizeof line, "options: %d\n", tcc_set_options(tcc,
+        "-nostdinc -nostdlib -w -fPIC -fwrapv -DNDEBUG -DEGG_SINGLE_SCREEN=1 -DRT_GAME_LIB"));
+    log_text(line, (size_t)n);
+    n = snprintf(line, sizeof line, "output type: %d\n", tcc_set_output_type(tcc, TCC_OUTPUT_DLL));
+    log_text(line, (size_t)n);
+    tcc_set_lib_path(tcc, "kit"); /* the {B} in the built-in config, relative like the rest */
+    {
+        tcc_add_include_path(tcc, "kit/include"); /* relative: no colons for TinyCC's path splitting */
+        tcc_add_include_path(tcc, "game/build/gen");
+        /* The kit sources compile from strings: TinyCC's own file opening is under suspicion (the error
+         * callback stays silent when it fails), and SDL's reader is proven. */
+        char src_code[1200], t1[1024];
+        const char *kit_src[2] = {"kit/tcc/libtcc1.c", "kit/tcc/lib-arm64.c"};
+        for (int k = 0; k < 2; k++) {
+            size_t sz = 0;
+            kit_path(t1, sizeof t1, kit_src[k]); /* absolute: SDL's reader, colons fine */
+            tcc_file = kit_src[k];
+            void *data = SDL_LoadFile(t1, &sz);
+            n = snprintf(line, sizeof line, "SDL read %s: %s (%u bytes)\n", t1, data ? "ok" : "FAILED", (unsigned)sz);
+            log_text(line, (size_t)n);
+            if (!data) goto tcc_fail;
+            snprintf(src_code, sizeof src_code, "%s", t1);
+            int ret = tcc_compile_string(tcc, data ? (const char *)data : "");
+            SDL_free(data);
+            n = snprintf(line, sizeof line, "compiled %s: %d\n", t1, ret);
+            log_text(line, (size_t)n);
+            if (ret < 0) goto tcc_fail;
+        }
+    }
+    for (int i = 0; i < b.source_count; i++) {
+        char src[1024];
+        if (!(i % 20)) {
+            char step[128];
+            snprintf(step, sizeof step, "Compiling the game (%d / %d)", i, b.source_count);
+            set_step(step);
+        }
+        snprintf(src, sizeof src, "game/build/gen/%s", b.sources[i]); /* relative for the log */
+        tcc_file = src;
+        size_t sz = 0;
+        char abs_src[1024];
+        snprintf(abs_src, sizeof abs_src, "%s/%s", gen, b.sources[i]); /* absolute: SDL's reader */
+        void *data = SDL_LoadFile(abs_src, &sz);
+        if (!data) {
+            snprintf(line2, sizeof line2, "SDL read FAILED %s\n", abs_src);
+            log_text(line2, strlen(line2));
+            goto tcc_fail;
+        }
+        int ret = tcc_compile_string(tcc, (const char *)data);
+        SDL_free(data);
+        if (ret < 0) {
+            snprintf(line2, sizeof line2, "compile FAILED %s (%d)\n", src, ret);
+            log_text(line2, strlen(line2));
+            goto tcc_fail;
+        }
+        SDL_AddAtomicInt(&b.compiled, 1); /* the bar and the count move with the compile */
+    }
+    set_step("Linking the game");
+    {
+        char lib[1024];
+        game_path(lib, sizeof lib, GAME_LIBRARY); /* absolute: TinyCC's writer uses fopen, which handles it */
+        int ret = tcc_output_file(tcc, lib);
+        n = snprintf(line, sizeof line, "wrote the game library: %d\n", ret);
+        log_text(line, (size_t)n);
+        if (ret < 0) goto tcc_fail;
+    }
+    tcc_delete(tcc);
+    if (false) {
+tcc_fail:
+        n = snprintf(line, sizeof line, "the compiler failed at %s\n", tcc_file ? tcc_file : "(before a file)");
+        log_text(line, (size_t)n);
+        rt_log("game build: the compiler failed at %s (its messages are in the build log above)",
+               tcc_file ? tcc_file : "(before a file)");
+        if (tcc) tcc_delete(tcc);
+        SDL_SetAtomicInt(&b.failed, 1);
+    }
+#else
     int jobs = SDL_clamp(SDL_GetNumLogicalCPUCores(), 1, MAX_JOBS);
     SDL_Thread *workers[MAX_JOBS];
     for (int i = 0; i < jobs; i++) workers[i] = SDL_CreateThread(compile_worker, "compile", (void *)(intptr_t)i);
@@ -737,6 +930,7 @@ static int SDLCALL build_thread(void *unused) {
     int linked = run(link, 0) == 0;
     SDL_free(link), SDL_free(objs);
     if (!linked) goto fail;
+#endif /* __SWITCH2__: the desktop compile and link */
     remove_tree(work);
     SDL_SetAtomicInt(&b.done, 1);
     return 0;
@@ -759,7 +953,12 @@ static int build(const char *log_path, const char *rom_path) {
     b.log = SDL_IOFromFile(log_path, "w");
     Uint64 start = SDL_GetTicks();
     snprintf(b.rom, sizeof b.rom, "%s", rom_path);
-    SDL_Thread *t = SDL_CreateThread(build_thread, "build", NULL);
+    SDL_PropertiesID props = SDL_CreateProperties();
+    SDL_SetPointerProperty(props, SDL_PROP_THREAD_CREATE_ENTRY_FUNCTION_POINTER, (void *)(uintptr_t)build_thread);
+    SDL_SetStringProperty(props, SDL_PROP_THREAD_CREATE_NAME_STRING, "build");
+    SDL_SetNumberProperty(props, SDL_PROP_THREAD_CREATE_STACKSIZE_NUMBER, 32 * 1024 * 1024);
+    SDL_Thread *t = SDL_CreateThreadWithProperties(props); /* TinyCC's parser runs on it in process */
+    SDL_DestroyProperties(props);
     int quit = 0;
     while (!SDL_GetAtomicInt(&b.done)) {
         if (!quit && !pump(NULL)) { /* stop the tools, then leave */
@@ -781,7 +980,7 @@ static int build(const char *log_path, const char *rom_path) {
             snprintf(count, sizeof count, "%d / %d", SDL_GetAtomicInt(&b.compiled), b.source_count);
             progress = 0.15f + 0.8f * (float)SDL_GetAtomicInt(&b.compiled) / (float)b.source_count;
         }
-        const char *lines[] = {"Building Egg of Time from your ROM", "(first start only; this takes a few minutes)", "",
+        const char *lines[] = {"Building Egg of Time from your ROM", "(this may take a while)", "",
                                step, count};
         show(lines, 5, progress);
         SDL_Delay(33);
@@ -799,6 +998,8 @@ static int build(const char *log_path, const char *rom_path) {
     if (SDL_GetAtomicInt(&b.failed)) {
         char msg[1400];
         snprintf(msg, sizeof msg, "Building the game failed.\nThe details are in %s", log_path);
+        rt_log("game build: FAILED after %u s; details in %s (SDL: %s)",
+               (unsigned)((SDL_GetTicks() - start) / 1000), log_path, SDL_GetError());
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Egg of Time", msg, NULL);
         return 0;
     }
@@ -868,6 +1069,20 @@ int game_build_prepare(const char *rom_arg) {
     (void)kit_id_path;
     char *kit_id = android_kit(); /* the phone always builds the game: a release */
     if (!kit_id) return 0;
+#elif defined(__SWITCH2__)
+    /* The Switch build carries the pipeline inside the executable itself (the C copies of dsd and recomp.py)
+     * and TinyCC in process; there are no child tools to find. Its kit id: the build's stamp and the runtime
+     * API's version, so a new NRO rebuilds the game library, and the player's ROM decides the rest - exactly
+     * how the other releases behave (the shipped game library and its build.id keep the first start from
+     * building). */
+    (void)kit_id_path;
+    char buf[128];
+#ifdef NS2_BUILD_STAMP
+    snprintf(buf, sizeof buf, "switch2 %s api %d", NS2_BUILD_STAMP, RT_API_VERSION);
+#else
+    snprintf(buf, sizeof buf, "switch2 %s api %d", EGG_VERSION, RT_API_VERSION);
+#endif
+    char *kit_id = SDL_strdup(buf);
 #else
     size_t kit_len = 0;
     char *kit_id = SDL_LoadFile(kit_id_path, &kit_len); /* a release: the kit's id */
@@ -931,7 +1146,10 @@ int game_build_prepare(const char *rom_arg) {
     const char *error = NULL;
     if (!rt_game_load(lib, &error)) {
         char msg[1400];
-        snprintf(msg, sizeof msg, "Cannot load the game code (%s):\n%s", lib, error);
+        snprintf(msg, sizeof msg,
+                 "Cannot load the game code (%s):\n%s\n\nThe game files on the SD may be damaged"
+                 " (exFAT breaks them after a crash): re-copy the game folder.", lib, error);
+        rt_log("game code: CANNOT LOAD %s: %s", lib, error ? error : "(no error text)");
         fprintf(stderr, "%s\n", msg);
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Egg of Time", msg, NULL);
         return 0;

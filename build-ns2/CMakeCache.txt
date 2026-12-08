@@ -260,6 +260,9 @@ DKP_NM:FILEPATH=/opt/devkitpro/devkitA64/bin/aarch64-none-elf-nm
 //Path to a program.
 DKP_OBJCOPY:FILEPATH=/opt/devkitpro/devkitA64/bin/aarch64-none-elf-objcopy
 
+//Enhanced single-screen battle UI (v2, work in progress)
+EGG_BATTLE_UI:BOOL=OFF
+
 //dsd extraction of the ROM to recompile
 EGG_EXTRACT:PATH=/work/Chrono Trigger EoT NX2/egg-of-time/extract
 
@@ -304,11 +307,18 @@ FETCHCONTENT_QUIET:BOOL=ON
 // for rcheevos
 FETCHCONTENT_SOURCE_DIR_RCHEEVOS:PATH=
 
+//When not empty, overrides where to find pre-populated content
+// for tinycc
+FETCHCONTENT_SOURCE_DIR_TINYCC:PATH=
+
 //Enables UPDATE_DISCONNECTED behavior for all content population
 FETCHCONTENT_UPDATES_DISCONNECTED:BOOL=OFF
 
 //Enables UPDATE_DISCONNECTED behavior just for population of rcheevos
 FETCHCONTENT_UPDATES_DISCONNECTED_RCHEEVOS:BOOL=OFF
+
+//Enables UPDATE_DISCONNECTED behavior just for population of tinycc
+FETCHCONTENT_UPDATES_DISCONNECTED_TINYCC:BOOL=OFF
 
 //Path to a file.
 FFMPEG_INCLUDE_DIR:PATH=/opt/devkitpro/portlibs/switch/include
@@ -327,6 +337,12 @@ FFMPEG_swresample_LIBRARY:FILEPATH=/opt/devkitpro/portlibs/switch/lib/libswresam
 
 //Path to a library.
 FFMPEG_swscale_LIBRARY:FILEPATH=/opt/devkitpro/portlibs/switch/lib/libswscale.a
+
+//Git command line client
+GIT_EXECUTABLE:FILEPATH=/usr/bin/git
+
+//The directory containing a CMake configuration file for Git.
+Git_DIR:PATH=Git_DIR-NOTFOUND
 
 //No help, variable specified on the command line.
 NS2_DIR:UNINITIALIZED=/work/Chrono Trigger EoT NX2
@@ -556,6 +572,8 @@ CURL_LIBRARY_RELEASE-ADVANCED:INTERNAL=1
 FIND_PACKAGE_MESSAGE_DETAILS_CURL:INTERNAL=[/opt/devkitpro/portlibs/switch/lib/libcurl.a][/opt/devkitpro/portlibs/switch/include][c ][v7.69.1()]
 //Details about finding Python3
 FIND_PACKAGE_MESSAGE_DETAILS_Python3:INTERNAL=[/work/Chrono Trigger EoT NX2/cmake/ns2_fake_python.sh][cfound components: Interpreter ][v3.11.2()]
+//ADVANCED property for variable: GIT_EXECUTABLE
+GIT_EXECUTABLE-ADVANCED:INTERNAL=1
 PC_CURL_CFLAGS:INTERNAL=-I/opt/devkitpro/portlibs/switch/include;-DCURL_STATICLIB
 PC_CURL_CFLAGS_I:INTERNAL=
 PC_CURL_CFLAGS_OTHER:INTERNAL=-DCURL_STATICLIB
@@ -595,6 +613,8 @@ PC_CURL_libcurl_VERSION:INTERNAL=
 PKG_CONFIG_ARGN-ADVANCED:INTERNAL=1
 //ADVANCED property for variable: PKG_CONFIG_EXECUTABLE
 PKG_CONFIG_EXECUTABLE-ADVANCED:INTERNAL=1
+//TinyCC's source, for android/build_apk.py
+TINYCC_SOURCE_DIR:INTERNAL=/work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/_deps/tinycc-src
 //Compiler reason failure
 _Python3_Compiler_REASON_FAILURE:INTERNAL=
 //Development reason failure

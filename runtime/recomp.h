@@ -246,7 +246,7 @@ static inline void rt_ret_push(CPU *cpu, uint32_t ret) {
 static inline void rt_ret_pop(CPU *cpu) { cpu->ret_depth--; }
 
 #if defined(EGG_NX2_TRACE_ONLY)
-#define RT_CALL(fn, ret) do { R[14] = (ret); rt_ret_push(cpu, (ret)); nx2_trace_name(#fn); fn(cpu); rt_ret_pop(cpu); } while (0)
+#define RT_CALL(fn, ret) do { R[14] = (ret); rt_ret_push(cpu, (ret)); fn(cpu); rt_ret_pop(cpu); } while (0)
 #else
 #define RT_CALL(fn, ret) do { R[14] = (ret); rt_ret_push(cpu, (ret)); fn(cpu); rt_ret_pop(cpu); } while (0)
 #endif

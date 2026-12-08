@@ -18,6 +18,7 @@
 
 #include "gfx_rom.h"
 #include "rt.h"
+#include "steam_text.h"
 #include "ui_text.h"
 
 #define ITEM_BASE 0x0205fb2cu /* main: u16 by kind (id >> 12), its first item's string (main 0x02040204) */
@@ -42,15 +43,19 @@ static int open_source(Source *o, const char *font, const char *msg) {
     const GfxFile *ff = gfx_find(font), *mf = gfx_find(msg);
     if (!ff || !mf) return 0;
     o->font_blob = gfx_open(ff);
-    const uint8_t *m = rt_rom.data + mf->offset; /* a text file: as it is */
+    const uint8_t *m = gfx_rom_bytes(mf); /* a text file: as it is (the served Steam text lives past the ROM) */
+    if (!m) return 0;
     if (!gfx_read_font(&o->font_blob, &o->font) || mf->size < 16 || memcmp(m, "\0\0\0\0TEXT", 8)) return 0;
     o->msg = m, o->msg_size = mf->size, o->slots = m[8], o->strings = m[9] | m[10] << 8 | m[11] << 16;
     return o->ok = o->slots && 16 + 4ull * (uint64_t)o->slots * (uint64_t)o->strings <= o->msg_size;
 }
 
 static int load(void) {
-    if (ready) return ready > 0;
-    ready = -1;
+    const char *served = st_served(); /* the Steam language served: the msg files' bytes move when it changes */
+    static char loaded_for[16];
+    if (ready && !strcmp(served, loaded_for)) return ready > 0;
+    SDL_strlcpy(loaded_for, served, sizeof loaded_for);
+    ready = 0;
     if (!gfx_find(SOURCES[0][0])) gfx_list_files();
     for (int i = 0; i < SOURCE_COUNT; i++)
         if (open_source(&src[i], SOURCES[i][0], SOURCES[i][1])) ready = 1;

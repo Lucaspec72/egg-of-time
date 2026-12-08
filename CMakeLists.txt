@@ -116,14 +116,13 @@ set(RUNTIME_SOURCES
     runtime/resume_files.c
     runtime/android_files.c
     runtime/ui_panel.c
-    runtime/battle_list.c
     runtime/shop_list.c
     runtime/equip_list.c
     runtime/game_list.c
     runtime/touch_menu.c
+    runtime/battle_scroll.c
     runtime/screen_fit.c
     runtime/second_display.c
-    runtime/battle_ui.c
     runtime/vpad.c
     runtime/steam_edges.c
     runtime/steam_music.c
@@ -153,6 +152,17 @@ else()
     list(APPEND RUNTIME_SOURCES runtime/cheevos_stubs.c)
 endif()
 
+# The enhanced single-screen battle UI (runtime/battle_ui_v2.c): the touch battle menu, the party cards, the
+# enemy panel. A work in progress (docs/battle_ui_v2.md): OFF builds without it entirely - the game's own menu
+# runs, and the Battle UI option stays hidden in System Settings.
+option(EGG_BATTLE_UI "Enhanced single-screen battle UI (v2, work in progress)" OFF)
+if(EGG_BATTLE_UI)
+    list(APPEND RUNTIME_SOURCES runtime/battle_ui_v2.c)
+    add_compile_definitions(EGG_BATTLE_UI=1)
+else()
+    add_compile_definitions(EGG_BATTLE_UI=0)
+endif()
+
 # Single screen mode: the boot and title screens laid out on the top screen, the top screen alone shown by
 # default, Classic (one-screen) battles by default. OFF keeps the DS's two-screen presentation and defaults,
 # for ports to devices with two screens.
@@ -168,6 +178,18 @@ endif()
 # (runtime/game_build.c, scripts/package.py).
 option(EGG_RUNTIME_ONLY "Build only the runtime executable (CI, releases)" OFF)
 
+# The Switch 2 (devkitA64): the game library builds on the console itself - the pipeline's C copies and
+# TinyCC in process (runtime/game_build.c; the Switch has no child processes, so the compiler is a library
+# in the executable), loaded by the same elf_load.c the phone uses. The kit's files (kit/config, kit/recomp,
+# kit/include, kit/tcc) ship in the release as data. Runtime behavior: game/build.id (the NRO's stamp + the
+# ROM's SHA) decides, exactly like the other releases - the shipped game library and its build.id keep the
+# first start from building; a different ROM (another region), a translation patch or a new NRO rebuilds it
+# (a few minutes, once). A damaged game library on the SD heals itself the same way.
+set(SWITCH_BUILD OFF)
+if(NOT ANDROID AND NOT WIN32 AND NOT APPLE AND DEFINED ENV{DEVKITPRO}
+   AND CMAKE_C_COMPILER MATCHES "aarch64-none-elf")
+    set(SWITCH_BUILD ON)
+endif()
 if(ANDROID)
     # The phone's game build: dsd's and the recompiler's C copies, and the game library's loader.
     list(APPEND RUNTIME_SOURCES runtime/rom_extract.c runtime/recomp_project.c runtime/recomp_translate.c
@@ -210,7 +232,62 @@ if(ANDROID)
     target_compile_options(tcc1 PRIVATE -w ${TCC_RUNTIME_FLAGS})
     add_dependencies(eggoftime egg_tcc tcc1)
 else()
+    if(SWITCH_BUILD) # the Switch: the pipeline's C copies and the loader compiled in
+        list(APPEND RUNTIME_SOURCES runtime/rom_extract.c runtime/recomp_project.c runtime/recomp_translate.c
+            runtime/recomp_gen.c runtime/elf_load.c)
+    endif()
     add_executable(eggoftime ${RUNTIME_SOURCES})
+    if(SWITCH_BUILD)
+        # The game library's undefined symbols resolve against this executable's dynamic symbol table
+        # (runtime/rt_dispatch.c's runtime_symbol), so the runtime's globals must be exported into it:
+        # without --export-dynamic the table is empty and elf_load refuses every import.
+        target_link_options(eggoftime PRIVATE -Wl,--export-dynamic)
+        # TinyCC in process: its library into the executable; the code it compiles is ARM64, like the phone's.
+        include(FetchContent)
+        FetchContent_Declare(tinycc
+            GIT_REPOSITORY https://repo.or.cz/tinycc.git
+            GIT_TAG 79ba990875c3c316f8cd06672896063e38f40887)
+        FetchContent_MakeAvailable(tinycc)
+        file(WRITE ${CMAKE_BINARY_DIR}/tcc/config.h
+            "#define TCC_VERSION \"0.9.28rc\"\n#define CONFIG_TCCDIR \".\"\n"
+            "#define CONFIG_TCC_SYSINCLUDEPATHS \"{B}/include\"\n"
+            "#define CONFIG_TCC_LIBPATHS \"{B}\"\n#define CONFIG_TCC_CRTPREFIX \"{B}\"\n"
+            "#define CONFIG_TCC_PIE 1\n")
+        # libtcc.h beside config.h: tinycc's ROOT must NOT be on the runtime's include path (its elf.h would
+    # shadow the system one, and libounce's dynlink.h needs the system's). The -run mode's sys/mman.h does
+    # not exist in newlib: a stub header, and the calls' stubs below in game_build.c.
+    file(COPY ${tinycc_SOURCE_DIR}/libtcc.h DESTINATION ${CMAKE_BINARY_DIR}/tcc)
+    # _tcc_open with a fallback: open() failing on a relative path retries through the data folder's device
+    # prefix (runtime/game_build.c sets tcc_data_prefix), so TinyCC's file access works with or without a
+    # working chdir on the console. Bracket arguments keep the CMake escaping out of the way.
+    file(READ ${tinycc_SOURCE_DIR}/tcc.c TCC_C_SRC)
+    string(REPLACE "static int _tcc_open(TCCState *s1, const char *filename)"
+"int tcc_open_with_prefix(const char *filename);
+static int _tcc_open(TCCState *s1, const char *filename)" TCC_C_SRC "${TCC_C_SRC}")
+    string(REPLACE "fd = open(filename, O_RDONLY | O_BINARY);"
+"fd = tcc_open_with_prefix(filename);" TCC_C_SRC "${TCC_C_SRC}")
+    file(WRITE ${CMAKE_BINARY_DIR}/tcc/tcc.c "${TCC_C_SRC}")
+    file(WRITE ${CMAKE_BINARY_DIR}/tcc/tcc_prefix.c [[
+#include <fcntl.h>
+#include <stdio.h>
+const char *tcc_data_prefix = "";
+int tcc_open_with_prefix(const char *filename) {
+    int fd = open(filename, O_RDONLY);
+    if (fd < 0 && filename[0] != '/') {
+        char p[1024];
+        snprintf(p, sizeof p, "%s%s", tcc_data_prefix, filename);
+        fd = open(p, O_RDONLY);
+    }
+    return fd;
+}
+]])
+    add_library(tcc STATIC ${CMAKE_BINARY_DIR}/tcc/tcc.c ${CMAKE_BINARY_DIR}/tcc/tcc_prefix.c)
+        target_compile_definitions(tcc PRIVATE ONE_SOURCE=1 TCC_TARGET_ARM64 -Dmain=tcc_main)
+        target_include_directories(tcc PRIVATE ${CMAKE_BINARY_DIR}/tcc ${tinycc_SOURCE_DIR})
+        target_compile_options(tcc PRIVATE -w -Wno-error=incompatible-pointer-types)
+        target_include_directories(eggoftime PRIVATE ${CMAKE_BINARY_DIR}/tcc)
+        target_link_libraries(eggoftime PRIVATE tcc m)
+    endif()
 endif()
 # The executable exports the runtime (RT_API in runtime/recomp.h) to the game library; on Windows that also
 # writes its import library, libeggoftime.a, which the game library links against.
@@ -241,16 +318,8 @@ if(NOT ANDROID)
     # The resume state's start-up decision (tools/resume_test.c), built on request.
     add_executable(resume_test EXCLUDE_FROM_ALL tools/resume_test.c runtime/resume_files.c)
     target_link_libraries(resume_test PRIVATE SDL3::SDL3)
-    # The one-screen DS battle UI on captured bottom screens (tools/battle_ui_test.c), built on request.
-    add_executable(battle_ui_test EXCLUDE_FROM_ALL tools/battle_ui_test.c runtime/battle_ui.c runtime/ui_panel.c)
-    target_link_libraries(battle_ui_test PRIVATE SDL3::SDL3)
-    # The memory-driven Enhanced battle UI, rendered from synthetic RAM (tools/battle_ui_mem_test.c).
-    # The shim supplies the few SDL macros these files use; no SDL library or ROM is needed.
-    add_executable(battle_ui_mem_test EXCLUDE_FROM_ALL tools/battle_ui_mem_test.c runtime/battle_ui_mem.c
-        runtime/ui_panel.c runtime/ui_font.c)
-    target_include_directories(battle_ui_mem_test PRIVATE tools/shim)
     # The steel System Settings screen on a fake menu (tools/touch_menu_test.c), built on request.
-    add_executable(touch_menu_test EXCLUDE_FROM_ALL tools/touch_menu_test.c runtime/touch_menu.c runtime/battle_ui.c
+    add_executable(touch_menu_test EXCLUDE_FROM_ALL tools/touch_menu_test.c runtime/touch_menu.c
         runtime/ui_panel.c)
     target_link_libraries(touch_menu_test PRIVATE SDL3::SDL3)
     # The Android layouts' geometry (tools/layout_test.c), built on request.

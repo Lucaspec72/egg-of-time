@@ -1,0 +1,46 @@
+{
+	"sources" : 
+	[
+		{
+			"file" : "/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/CMakeFiles/tinycc-populate"
+		},
+		{
+			"file" : "/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/CMakeFiles/tinycc-populate.rule"
+		},
+		{
+			"file" : "/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/CMakeFiles/tinycc-populate-complete.rule"
+		},
+		{
+			"file" : "/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/tinycc-populate-prefix/src/tinycc-populate-stamp/tinycc-populate-build.rule"
+		},
+		{
+			"file" : "/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/tinycc-populate-prefix/src/tinycc-populate-stamp/tinycc-populate-configure.rule"
+		},
+		{
+			"file" : "/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/tinycc-populate-prefix/src/tinycc-populate-stamp/tinycc-populate-download.rule"
+		},
+		{
+			"file" : "/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/tinycc-populate-prefix/src/tinycc-populate-stamp/tinycc-populate-install.rule"
+		},
+		{
+			"file" : "/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/tinycc-populate-prefix/src/tinycc-populate-stamp/tinycc-populate-mkdir.rule"
+		},
+		{
+			"file" : "/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/tinycc-populate-prefix/src/tinycc-populate-stamp/tinycc-populate-patch.rule"
+		},
+		{
+			"file" : "/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/tinycc-populate-prefix/src/tinycc-populate-stamp/tinycc-populate-test.rule"
+		},
+		{
+			"file" : "/mnt/host/c/Users/Lucas/Documents/GitHub/egg-of-time/build-ns2/_deps/tinycc-subbuild/tinycc-populate-prefix/src/tinycc-populate-stamp/tinycc-populate-update.rule"
+		}
+	],
+	"target" : 
+	{
+		"labels" : 
+		[
+			"tinycc-populate"
+		],
+		"name" : "tinycc-populate"
+	}
+}
