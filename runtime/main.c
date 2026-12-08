@@ -11,6 +11,7 @@
 #include <windows.h>
 #endif
 
+#include "auto_battle.h"
 #include "game_list.h"
 #include "battle_ui.h"
 #include "cheevos.h"
@@ -28,6 +29,7 @@
 #ifdef __SWITCH2__
 #include "ns2_audiolog.h" /* dump anomaly-only audio events once at exit */
 #endif
+#include "button_art.h"
 #include "gfx_mod.h"
 #include "resume.h"
 #include "rt.h"
@@ -414,6 +416,7 @@ static VideoHd hd_top[SCREEN_W * SCREEN_H], hd_bottom[SCREEN_W * SCREEN_H], hd_m
 static uint16_t hd_palette[RT_PALETTE_SIZE / 2];
 static VideoHdFrame hd = {hd_top, hd_bottom, hd_main, hd_party, hd_still, hd_ui, hd_palette, 0};
 static int party_on, still_on, ui_on;
+static VideoStill still_at;
 
 
 /* EGG_SHOTS=<dir>: save the screens (top, bottom, and the main screen of single screen mode, which may be
@@ -492,6 +495,9 @@ static SDL_Gamepad *first_gamepad(void) {
     SDL_JoystickID *ids = SDL_GetGamepads(&count);
     SDL_Gamepad *pad = ids && count > 0 ? SDL_OpenGamepad(ids[0]) : NULL;
     SDL_free(ids);
+    int joys = 0;
+    SDL_free(SDL_GetJoysticks(&joys));
+    rt_log("gamepad: %s (%d gamepads, %d joysticks)", !pad ? "none" : SDL_GetGamepadName(pad) ? SDL_GetGamepadName(pad) : "unnamed", count, joys);
     return pad;
 }
 
@@ -522,6 +528,7 @@ int main(int argc, char **argv) {
     cheevos_init(); /* RetroAchievements: logs in with the saved login */
     la_init(ra_active); /* Egg of Time's own achievements, while RetroAchievements is logged out */
     if (display_setting_get(SET_MODS)) gfxmod_load(); /* graphics mods: into the ROM in memory, and HD art */
+    button_art_load(); /* the game's button icons as the gamepad's (after the mods: their tiles as they left them) */
     st_init(); /* the Steam translation, when chosen: the game's text files rebuilt in the ROM in memory */
     spu_open_output();
     /* A resume state: ask the player first (not when a test loads its own state) */
@@ -787,9 +794,13 @@ int main(int argc, char **argv) {
                 bui_tap = act == BUI_HIT_TOUCH || act == BUI_HIT_ENTRY || act == BUI_HIT_SWITCH, bui_tapped = bui_wait = bui_tries = 0, bui_touch_until = 0;
                 bui_once = act == BUI_HIT_SWITCH; /* a card: one touch, no second (it would pick the command) */
                 bui_cmd = act == BUI_HIT_COMMAND ? bx : -1;
+                if (act == BUI_HIT_AUTO) auto_battle_toggle(); /* on the press, as X */
                 if (act == BUI_HIT_COMMAND) bui_tap = 1, bui_state = display_battle_state();
                 bui_on_list = act == BUI_HIT_ENTRY, bui_entry = bui_on_list ? bx : -1;
                 if (act == BUI_HIT_TOUCH || act == BUI_HIT_SWITCH) bui_bx = bx, bui_by = by, bui_state = display_battle_state();
+                /* A target other than the lit one: the tap only shows it (the game's hand on it, its name above), one
+                 * touch; a tap on the lit one chooses it. */
+                if (act == BUI_HIT_TOUCH && bui_state == BUI_TARGETS && !lit) bui_once = 1;
             }
             if (act == BUI_HIT_RUN || act == BUI_HIT_BACK) bui_action = act;
         } else if (battle_ui) {
@@ -882,10 +893,10 @@ int main(int argc, char **argv) {
         float l_max = (float)SDL_max(l_count * GL_PITCH - lp.view, 0);
         if (!l_ready) {
             list_scroll = (BuiScroll){0}, list_cur_seen = -1;
-        } else if (l_cur != list_cur_seen) { /* the game's own view at first; the chosen item kept in view (the view
-                                              * may show fewer rows than the game's) */
+        } else if (l_cur != list_cur_seen) { /* the game's own view at first and on a jump (the Dojo's tabs); the
+                                              * chosen item kept in view (the view may show fewer rows than the game's) */
             float a = (float)(l_cur * GL_PITCH), b = a + GL_PITCH;
-            if (list_cur_seen < 0) list_off = (float)(l_top * GL_PITCH);
+            if (list_cur_seen < 0 || SDL_abs(l_cur - list_cur_seen) > 1) list_off = (float)(l_top * GL_PITCH);
             if (a < list_off) list_off = a;
             else if (b > list_off + lp.view) list_off = b - lp.view;
             list_cur_seen = l_cur;
@@ -962,9 +973,9 @@ int main(int argc, char **argv) {
             tmenu_section_step(in_keys & KEY_L ? -1 : 1);
         menu_keys_prev = in_keys, was_capturing = capturing;
         rt_keys = sysmenu_input(in_keys);
-        /* Fast forward (2x) while its key or button is held (default: Left Shift, the right trigger). */
-        int ff = controls_held(pad, CTL_FAST_FORWARD) || (autok & AUTO_FF) || (pad_act & VPAD_FF);
-        /* Only the game's save-check scene runs fast: it burns a fixed
+        /* Fast forward while its key/button is held, or through a battle with Auto Battle on (auto_battle.c). */
+        int ff = controls_held(pad, CTL_FAST_FORWARD) || (autok & AUTO_FF) || (pad_act & VPAD_FF) || auto_battle_frame();
+        /* Only the game's save-check scene runs fast on Switch 2: it burns a fixed
          * 240-1200 frames. The title/menu and gameplay stay at 1x/2x so
          * player input keeps working. */
         rt_set_speed(nx2_front_end_active ? 8 : (ff ? 2 : 1));
@@ -979,7 +990,7 @@ int main(int argc, char **argv) {
             shown_serial = serial;
             shown_t = frame_t;
             frame_t = beat(&frame_beat, frame_t, game_period);
-            main_w = video_copy_frame(top_px, bottom_px, main_px, &main_h, party_px, &party_on, still_px, &still_on, ui_px, &ui_on,
+            main_w = video_copy_frame(top_px, bottom_px, main_px, &main_h, party_px, &party_on, still_px, &still_on, &still_at, ui_px, &ui_on,
                                       gfxmod_hd_scale() ? &hd : NULL);
             if (cam_cut || !display_camera_smoothing()) {
                 glide_x = glide_y = (Glide){0};
@@ -1016,37 +1027,6 @@ int main(int argc, char **argv) {
             }
         }
 #endif
-#ifdef __SWITCH2__
-        /* The game's Extras menu has no single-screen composition: show both
-         * screens side by side with the bottom one on the LEFT while it is
-         * open, then restore the player's layout and screen order. Neither
-         * change is written to eggoftime.ini. */
-        {
-            static int extras_applied, extras_layout, extras_swap;
-            /* GameShare owns the layout while active: freeze the Extras state
-             * here, and let stop_session() restore the saved layout. On a
-             * guest disconnect the next frame resumes from the same state. */
-            if (ns2_gameshare_active()) goto extras_done;
-            /* Only make room for the Extras menu when the player's layout is
-             * a single screen; stacked/side/Tate already show both screens.
-             * Once applied, keep the override until Extras closes (the temp
-             * layout is side-by-side, so re-checking it would undo it). */
-            int extras = ss_extras_active() && (extras_applied || display_main_only());
-            if (extras != extras_applied) {
-                extras_applied = extras;
-                if (extras) {
-                    extras_layout = display_setting_get(SET_LAYOUT);
-                    extras_swap = display_screens_swap();
-                    display_setting_set_temp(SET_LAYOUT, 2); /* LAYOUT_SIDE */
-                    display_screens_swap_temp(1);             /* bottom screen left */
-                } else {
-                    display_setting_set_temp(SET_LAYOUT, extras_layout);
-                    display_screens_swap_temp(extras_swap);
-                }
-            }
-        extras_done:;
-        }
-#endif
         /* Boot save check: its message is drawn on the DS bottom screen, so
          * show that screen in the top-only layout until the scene ends. */
         {
@@ -1061,7 +1041,7 @@ int main(int argc, char **argv) {
             }
         }
         display_frame(screens, party_on ? party_px : NULL, still_on ? still_px : NULL, ui_on ? ui_px : NULL, main_w, main_h, new_frame, lag_x, lag_y,
-                      hd.on && !sysmenu_is_open() ? &hd : NULL);
+                      &still_at, hd.on && !sysmenu_is_open() ? &hd : NULL);
         presented++;
         if (log_fps && SDL_GetTicks() >= fps_at) {
             rt_log("fps: window %d, drawn %llu, game %llu", presented, (unsigned long long)(shown_serial - drawn_from),

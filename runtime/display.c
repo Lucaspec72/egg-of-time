@@ -36,6 +36,7 @@
 #include <SDL3/SDL.h>
 
 #include "display.h"
+#include "button_art.h"
 #include "gfx_font.h"
 #include "gfx_mod.h"
 #include "minimap.h"
@@ -48,7 +49,9 @@
 #include "system_menu.h"
 #include "ui_font.h"
 #include "ui_text.h"
+#include "auto_battle.h"
 #include "battle_ui.h"
+#include "code_hint.h"
 #include "touch_menu.h"
 #include "screen_fit.h"
 #include "second_display.h"
@@ -97,12 +100,12 @@ static const char *const res_names[RES_MAX + 1] = {"auto", "1", "2", "3", "4", "
 static const char *const aspect_names[] = {"original", "5x3", "16x9", "fit"};
 static const char *const aspect_labels[] = {"Original (4:3)", "5:3", "16:9", "Fit screen"};
 static const float aspect_ratios[] = {4.0f / 3, 5.0f / 3, 16.0f / 9, 0}; /* 0: the window's */
-/* Zoom out is disabled in this build: its views are buggy (the option is hidden and forced off). */
-static const char *const zoom_names[] = {"off"};
-static const char *const zoom_labels[] = {"Off"};
-static const char *const zoom_ui_names[] = {"smaller"};
-static const char *const zoom_ui_labels[] = {"Smaller"};
-static const int zoom_totals[] = {0}; /* rows of the picture (192 at the original scale) */
+/* Zoom out: more rows in the same place, in the field and the world map (video.c). */
+static const char *const zoom_names[] = {"off", "90", "85", "77"};
+static const char *const zoom_labels[] = {"Off", "90%", "85%", "77%"};
+static const char *const zoom_ui_names[] = {"smaller", "original"};
+static const char *const zoom_ui_labels[] = {"Smaller", "Original size"};
+static const int zoom_totals[] = {0, 214, 226, VIDEO_ROWS_MAX}; /* rows of the picture (192 at the original scale; 214: 89.7%) */
 /* Above 60 the display shows each game frame across more window frames (main.c), and the field picture
  * slides toward the camera between them (camera smoothing, video.c): scrolling is smooth on a 120 Hz panel.
  * The game's own logic stays at its 60 Hz clock. */
@@ -197,9 +200,9 @@ static Setting settings[SET_COUNT] = {
     [SET_RESOLUTION] = {"resolution", "Internal resolution", RES_MAX + 1, 0, res_names, NULL},
     [SET_ASPECT] = {"aspect", "Aspect ratio", 4, ASPECT_16_9, aspect_names, aspect_labels},
     /* Zoom out: more rows in the same place, in the field and the world map (video.c). */
-    [SET_ZOOM] = {"zoomout", "Zoom out", 1, 0, zoom_names, zoom_labels},
+    [SET_ZOOM] = {"zoomout", "Zoom out", 4, 0, zoom_names, zoom_labels},
     /* Zoomed out, the text boxes and the battle HUD: zoomed out too, or at their original size (draw_ui). */
-    [SET_ZOOM_UI] = {"zoomtext", "Zoomed out text", 1, 0, zoom_ui_names, zoom_ui_labels},
+    [SET_ZOOM_UI] = {"zoomtext", "Zoomed out text", 2, 0, zoom_ui_names, zoom_ui_labels},
     /* Widescreen in rooms narrower than the view: No leaves the room as it is, black beside it (video.c). */
     [SET_FILL] = {"fillsides", "Fill screen sides", 2, 0, yesno_names, yesno_labels},
     /* The bottom screen's map, small, over the main screen (single_screen.c). */
@@ -282,6 +285,8 @@ static uint64_t shader_frames;
 static char saved_shader[1024];                        /* eggoftime.ini's shader, until the list is known */
 static int party_on;                                   /* the party layer is shown (camera smoothing) */
 static int still_on;                                   /* the still layer is shown (camera smoothing) */
+static int still_over;                                 /* it is the world map's clouds: over the picture, slid */
+static float still_x, still_y;                         /* and moved this much more (between their whole pixels) */
 static int ui_on;                                      /* the UI layer is shown (zoom out) */
 /* The one-screen DS-mode battle UI (battle_ui.c): its layer over the picture, bui_w x bui_h (the picture's shown
  * columns and rows; with Zoomed out text at Original size, 192 rows stretched to the picture's height), and its
@@ -422,6 +427,42 @@ static void fit_utf8(char *t, int tw) {
         if (ui_text_width(t) <= tw) return;
     }
     t[0] = 0;
+}
+
+/* The code doors' hint (code_hint.h): its lines on a dark box at the window's bottom left, scaled like the message
+ * box, drawn again when its lines change (the mapping or the icons changed). */
+static void draw_code_hint(void) {
+    enum { W = 120, LINE = 11, MAX = 8 };
+    static uint32_t px[W * (LINE * MAX + 6)];
+    static char drawn[512];
+    static int w, h;
+    static SDL_Texture *tex;
+    const char *lines[MAX];
+    int n = ch_lines(lines, MAX);
+    if (!n) return;
+    char now[512] = "";
+    for (int i = 0; i < n; i++) SDL_strlcat(now, lines[i], sizeof now), SDL_strlcat(now, "|", sizeof now);
+    SDL_Renderer *ren = primary.ren;
+    if (!tex) {
+        tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, W, (int)(SDL_arraysize(px) / W));
+        if (!tex) return;
+        SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_NEAREST);
+        drawn[0] = 0;
+    }
+    if (strcmp(now, drawn)) {
+        SDL_strlcpy(drawn, now, sizeof drawn);
+        w = 0, h = n * LINE + 5;
+        for (int i = 0; i < n; i++) w = SDL_max(w, ui_text_width(lines[i]) + 10);
+        w = SDL_min(w, W);
+        for (int i = 0; i < w * h; i++) px[i] = 0xB4000000u;
+        for (int i = 0; i < n; i++) ui_draw_text_in(px, w, lines[i], 5, 4 + i * LINE + (i ? 1 : 0), i ? 0xFFFFFFFFu : 0xFF80E0FFu /* light yellow */);
+        SDL_UpdateTexture(tex, &(SDL_Rect){0, 0, w, h}, px, w * 4);
+    }
+    int ww, wh;
+    SDL_GetRenderOutputSize(ren, &ww, &wh);
+    float k = SDL_max(2.0f, SDL_floorf(wh / 270.0f));
+    SDL_RenderTexture(ren, tex, &(SDL_FRect){0, 0, (float)w, (float)h}, &(SDL_FRect){4 * k, wh - (h + 4) * k, w * k, h * k});
 }
 
 void display_popup(const uint32_t *image, int size, const char *line1, const char *line2, unsigned ms) {
@@ -927,7 +968,16 @@ static inline uint32_t hd_mix(uint32_t c, int weight, uint32_t add, const uint8_
  * premultiplied, so its linear filtering fades the HD art's edges into what is under it), but those beside HD art: their
  * own colour (px), so stretched past its 4x (TrueType letters at a larger view), the art's edge fades into that and not
  * into its own background's colour (a box around each letter on the menus' stone moved from elsewhere). */
-typedef struct HdJob { const VideoHd *src; const uint32_t *px; const uint16_t *palette; const uint8_t *lut; uint32_t *out; int w, h, k, x0, x1, top, y0, y1; } HdJob;
+/* over: the world map's clouds (the still layer over the picture): each pixel's share is its
+ * alpha in px, the HD art weighted by it (premultiplied) and clear where its texels are. */
+typedef struct HdJob { const VideoHd *src; const uint32_t *px; const uint16_t *palette; const uint8_t *lut; uint32_t *out; int w, h, k, x0, x1, top, y0, y1, over; } HdJob;
+
+/* Premultiplied by alpha a (0-255). */
+static inline uint32_t premultiplied(uint32_t c, uint32_t a) {
+    uint32_t out = a << 24;
+    for (int s = 0; s < 24; s += 8) out |= (((c >> s) & 0xFF) * a / 255) << s;
+    return out;
+}
 
 static void compose_rows(const HdJob *j) {
     int w = j->w, k = j->k, ow = (j->x1 - j->x0) * k;
@@ -942,14 +992,15 @@ static void compose_rows(const HdJob *j) {
                 int beside = (x > 0 && r[-1].tile) || (x + 1 < w && r[1].tile) || (y > 0 && r[-w].tile) ||
                              (y + 1 < j->h && r[w].tile);
                 uint32_t c = beside ? j->px[y * w + x] : 0; /* 0 where it is clear (the party layer around its sprites) */
-                if (c) c |= 0xFF000000u;
+                if (c) c = j->over ? 0 : c | 0xFF000000u; /* the clouds: their own pixels show there (upload) */
                 for (int sy = 0; sy < k; sy++) for (int sx = 0; sx < k; sx++) o[sy * ow + sx] = c;
                 continue;
             }
             int es = t->scale, n = 8 * es, tx = (r->tile >> 5) & 7, ty = (r->tile >> 2) & 7;
             int hflip = (r->tile >> 1) & 1, vflip = r->tile & 1;
-            uint32_t add = rgb555(r->added), below = 0xFF000000u | rgb555(r->below);
+            uint32_t add = rgb555(r->added), below = 0xFF000000u | rgb555(r->below), share = j->px[y * w + x] >> 24;
             if (j->lut) below = hd_mix(below, 16, 0, j->lut);
+            if (j->over) below = 0;
             const uint16_t *pal = j->palette + ((r->pal >> 4) & 1) * 0x200 + ((r->pal >> 5) & 1) * 0x100 +
                                   (t->bpp8 ? 0 : (r->pal & 15) * 16);
             const uint8_t *col = at[es];
@@ -960,13 +1011,15 @@ static void compose_rows(const HdJob *j) {
                     const uint8_t *texels = (const uint8_t *)t->px + v * n + tx * es;
                     for (int sx = 0; sx < k; sx++) {
                         uint8_t i = texels[hflip ? es - 1 - col[sx] : col[sx]];
-                        line[sx] = i ? hd_mix(rgb555(pal[i]), r->weight, add, j->lut) : below;
+                        line[sx] = !i ? below : j->over ? premultiplied(hd_mix(rgb555(pal[i]), 16, 0, j->lut), share)
+                                                        : hd_mix(rgb555(pal[i]), r->weight, add, j->lut);
                     }
                 } else {
                     const uint32_t *texels = (const uint32_t *)t->px + v * n + tx * es;
                     for (int sx = 0; sx < k; sx++) {
                         uint32_t a = texels[hflip ? es - 1 - col[sx] : col[sx]];
-                        line[sx] = a >> 24 ? hd_mix(a, r->weight, add, j->lut) : below;
+                        line[sx] = !(a >> 24) ? below : j->over ? premultiplied(hd_mix(a, 16, 0, j->lut), share * (a >> 24) / 255)
+                                                               : hd_mix(a, r->weight, add, j->lut);
                     }
                 }
             }
@@ -1042,7 +1095,7 @@ static void compose_hd(const HdJob *job) {
 static int letters_k; /* the HD scale the main window's letters are drawn at (gfxfont_view_scale) */
 
 static const VideoHd *hd_source(const View *v, int tex) {
-    if (!hd_frame || !hd_frame->on || view_shader(v) || (!SETTING(SET_MODS) && !gfxfont_extras()) || !gfxmod_hd_scale() ||
+    if (!hd_frame || !hd_frame->on || view_shader(v) || (!SETTING(SET_MODS) && !gfxfont_extras() && !button_art_on()) || !gfxmod_hd_scale() ||
         tex == 6) /* the battle UI: pixels only */
         return NULL;
     return tex == 0 ? hd_frame->top : tex == 1 ? hd_frame->bottom : tex == 2 ? hd_frame->main
@@ -1080,7 +1133,7 @@ static int upload_hd(View *v, int tex, const VideoHd *src, const uint32_t *px, i
         if (!hd_px) return 0;
     }
     compose_hd(&(HdJob){src, px, hd_frame->palette, SETTING(SET_COLOR) ? gamma_lut : NULL, hd_px, w, h, k, at.x, at.x + at.w,
-                        at.y, at.y, at.y + at.h});
+                        at.y, at.y, at.y + at.h, tex == 4 && still_over});
     SDL_UpdateTexture(hd_tex[tex], &(SDL_Rect){at.x * k, at.y * k, ow, at.h * k}, hd_px, ow * 4);
     return 1;
 }
@@ -1105,16 +1158,47 @@ static int hd_part(const VideoHd *src, int w, int h, SDL_Rect *r) {
     return 1;
 }
 
+/* The world map's clouds over the picture (still layer, over), each pixel's alpha its share (eva * 255 / 16): set
+ * so that, blended over the picture under them (main, through the Color setting's curve), they give the screen's own
+ * blend (5-bit, rounded down) through the curve, not the blend of the curves at 8 bits (the clouds came out
+ * lighter). The picture under a cloud moves by less than a pixel with it, so this holds but for its edges. */
+static uint32_t clouds_px[VIDEO_LINE_MAX * VIDEO_ROWS_MAX];
+static const uint32_t *clouds_corrected(const uint32_t *px, const uint32_t *under, int w, int h) {
+    static uint8_t same[256];
+    const uint8_t *lut = same;
+    if (SETTING(SET_COLOR)) color_corrected(under, 1, 1), lut = gamma_lut; /* the curve, made for the setting */
+    else for (int i = 0; i < 256; i++) same[i] = (uint8_t)i;
+    for (int i = 0; i < w * h; i++) {
+        uint32_t c = px[i], u = under[i], a = c >> 24, out = c & 0xFF000000u;
+        int eva = (int)(a * 16 + 127) / 255;
+        for (int sh = 0; sh < 24 && a; sh += 8) {
+            int c5 = (c >> (sh + 3)) & 31, u5 = (u >> (sh + 3)) & 31, b5 = SDL_min((c5 * eva + u5 * (16 - eva)) >> 4, 31);
+            int want = lut[b5 << 3 | b5 >> 2], low = lut[(u >> sh) & 0xFF] * (255 - (int)a);
+            int v = (want * 255 - low + (int)a / 2) / (int)a;
+            out |= (uint32_t)SDL_clamp(v, 0, 255) << sh;
+        }
+        clouds_px[i] = a ? out : 0;
+    }
+    return clouds_px;
+}
+
 /* Uploads screen `tex` to the view; shown: the screen is in its layout (only those are drawn from HD art). */
 static void upload(View *v, int tex, const uint32_t *px, int shown) {
     int w = screen_width(tex), h = screen_height(tex);
-    px = color_corrected(px, w, h);
+    if (!(tex == 4 && still_over)) px = color_corrected(px, w, h); /* the clouds: clouds_corrected */
     const VideoHd *src = shown ? hd_source(v, tex) : NULL;
     SDL_FRect dest = dest_rect(v);
     int k = src ? SDL_min(gfxmod_hd_scale(), internal_scale(v, &dest)) : 0;
     if (k && v == &primary) gfxfont_view_scale(k), letters_k = k; /* letters are drawn for the main window's scale */
     SDL_Rect part; /* only where it has HD art: that is drawn over the screen */
     v->hd_k[tex] = k > 1 && hd_part(src, w, h, &part) && upload_hd(v, tex, src, px, k, part) ? k : 0;
+    /* The clouds are translucent: drawn from HD art or
+     * pixels, not both. */
+    if (v->hd_k[tex] && tex == 4 && still_over) {
+        static uint32_t clear[VIDEO_LINE_MAX * VIDEO_ROWS_MAX];
+        for (int i = 0; i < w * h; i++) clear[i] = src[i].tile ? 0 : px[i];
+        px = clear;
+    }
     SDL_UpdateTexture(v->native[tex], &(SDL_Rect){0, 0, w, h}, px, w * 4);
     if (SETTING(SET_FILTER) == FILTER_SMOOTH && v->smooth[tex]) {
         scale2x(px, w, h, scale2x_tmp);
@@ -1306,7 +1390,7 @@ static void draw_screens(View *v) {
         float hidden = SDL_clamp(slide_y, -gy, gy), o = slide_y - hidden; /* the slide from the hidden rows, and beyond them */
         screens[nshown] = screen;
         shown[nshown++] = (SDL_FRect){(float)x * n, (float)y * n, vw * n, vh * n};
-        if (still_on) { /* what holds still on screen (the prison bridge's sky): under the slid picture, not slid */
+        if (still_on && !still_over) { /* what holds still on screen (the prison bridge's sky): under the slid picture, not slid */
             draw_tex(v, 4, (SDL_FRect){(float)main_guard, gy, vw, vh}, (SDL_FRect){(float)x * n, (float)y * n, vw * n, vh * n});
         }
         float rows = vh - SDL_fabsf(o), top = o < 0 ? -o : 0;
@@ -1317,6 +1401,10 @@ static void draw_screens(View *v) {
         }
         if (party_on) { /* the sprites the camera follows: not slid (drawn at the main screen's scale) */
             draw_tex(v, 3, (SDL_FRect){(float)main_guard, gy, vw, vh}, (SDL_FRect){(float)x * n, (float)y * n, vw * n, vh * n});
+        }
+        if (still_over) { /* the world map's clouds, over the party too: slid with the picture, and on between their whole pixels */
+            float cx = sx - still_x, cy = gy + hidden - still_y;
+            draw_tex(v, 4, (SDL_FRect){cx, cy, vw, vh}, (SDL_FRect){(float)x * n, (float)y * n, vw * n, vh * n});
         }
         draw_ui(v, x, y, n, cw, ch);
         draw_battle_ui(v, x, y, n, cw, ch);
@@ -1642,7 +1730,7 @@ static void submit_second(const uint32_t *bottom) {
         scale2x(scale2x_tmp, w * 2, h * 2, scaled);
         base = scaled, w *= SMOOTH_SCALE, h *= SMOOTH_SCALE;
     }
-    const VideoHd *src = hd_frame && hd_frame->on && (SETTING(SET_MODS) || gfxfont_extras()) && gfxmod_hd_scale() ? hd_frame->bottom : NULL;
+    const VideoHd *src = hd_frame && hd_frame->on && (SETTING(SET_MODS) || gfxfont_extras() || button_art_on()) && gfxmod_hd_scale() ? hd_frame->bottom : NULL;
     int k = src ? SDL_min(gfxmod_hd_scale(), SDL_max(letters_k, 1)) : 0;
     SDL_Rect part = {0, 0, 0, 0};
     const uint32_t *hd = NULL;
@@ -1651,7 +1739,7 @@ static void submit_second(const uint32_t *bottom) {
         if (hd_have < need) SDL_free(hd_out), hd_out = SDL_malloc(need * 4), hd_have = hd_out ? need : 0;
         if (hd_out) {
             compose_hd(&(HdJob){src, px, hd_frame->palette, SETTING(SET_COLOR) ? gamma_lut : NULL, hd_out, SCREEN_W, SCREEN_H, k,
-                                part.x, part.x + part.w, part.y, part.y, part.y + part.h});
+                                part.x, part.x + part.w, part.y, part.y, part.y + part.h, 0});
             hd = hd_out;
         }
     }
@@ -1660,7 +1748,8 @@ static void submit_second(const uint32_t *bottom) {
 }
 
 void display_frame(const uint32_t *const screens[3], const uint32_t *party, const uint32_t *still, const uint32_t *ui,
-                   int width, int height, int new_frame, float slide_dx, float slide_dy, const VideoHdFrame *hd) {
+                   int width, int height, int new_frame, float slide_dx, float slide_dy, const VideoStill *still_at,
+                   const VideoHdFrame *hd) {
     /* A main screen of the margin asked for (plus guard) is the field: its guard columns are hidden. */
     main_guard = asked_guard && (width == SCREEN_W + 2 * asked_margin || (asked_zoom_rows && width == SCREEN_W + 2 * asked_zoom_margin)) ? asked_guard : 0;
     main_guard_rows = main_guard && asked_zoom_rows && height == SCREEN_H + 2 * asked_zoom_rows ? VIDEO_SLIDE_ROWS : 0;
@@ -1686,6 +1775,7 @@ void display_frame(const uint32_t *const screens[3], const uint32_t *party, cons
     ui_on = ui != NULL;
     party_on = main_guard && party;
     still_on = main_guard && still;
+    still_over = still_on && still_at && still_at->over, still_x = still_over ? still_at->x : 0, still_y = still_over ? still_at->y : 0;
     if (new_frame || reupload || (reupload_second && second_display_on())) {
         hd_frame = hd;
 #ifdef __SWITCH2__
@@ -1706,7 +1796,7 @@ void display_frame(const uint32_t *const screens[3], const uint32_t *party, cons
         for (int i = 0; i < 3; i++) upload(at[i], i, screens[i], shown[i]);
         if (minimap_shown(&primary)) upload_minimap();
         if (party_on) upload(&primary, 3, party, shown[2]);
-        if (still_on) upload(&primary, 4, still, shown[2]);
+        if (still_on) upload(&primary, 4, still_over ? clouds_corrected(still, screens[2], width, height) : still, shown[2]);
         if (ui_on) upload(&primary, 5, ui, shown[2]);
         battle_ui_frame(screens[1]);
 #if EGG_BATTLE_UI
@@ -1736,6 +1826,7 @@ void display_frame(const uint32_t *const screens[3], const uint32_t *party, cons
     }
     if (!movie) draw_screens(&primary);
     if (!movie) vpad_draw(ren, SDL_GetDisplayContentScale(SDL_GetDisplayForWindow(primary.win)));
+    draw_code_hint();
     draw_message();
     draw_popup();
     if (capture_path[0]) {
@@ -1837,8 +1928,7 @@ int display_setting_shown(int id) {
 #endif
     case SET_LANGUAGE: return !RT_JAPAN;
     case SET_LANGUAGE_JP: return RT_JAPAN;
-    case SET_ZOOM:
-    case SET_ZOOM_UI: return 0; /* zoom out is disabled in this build */
+    case SET_ZOOM_UI: return SETTING(SET_ZOOM) != 0;
     case SET_TATE_GAP: return SETTING(SET_LAYOUT) == LAYOUT_TATE;
     case SET_FILL: return SETTING(SET_ASPECT) != ASPECT_ORIGINAL || SETTING(SET_ZOOM);
     case SET_STEAM:

@@ -9,8 +9,8 @@
 #include "controls.h"
 #include "rt.h"
 
-#define PAD_LT SDL_GAMEPAD_BUTTON_COUNT
-#define PAD_RT (SDL_GAMEPAD_BUTTON_COUNT + 1)
+#define PAD_LT CTL_PAD_LT
+#define PAD_RT CTL_PAD_RT
 #define PAD_NONE (-1)
 #define AXIS_PRESSED 16000  /* trigger travel and axis rebinding that count as a press */
 #define STICK_PRESSED 8000 /* stick direction: matches ns2_analog.c's deadzone in both modes */
@@ -58,6 +58,9 @@ static const Binding defaults[CTL_COUNT] = {
 
 static Binding binds[CTL_COUNT];
 static SDL_GamepadType pad_type; /* of the last gamepad read, for its face button labels */
+static int icons, pad_family = CTL_ICONS_NINTENDO; /* icons chosen; the family of the last gamepad read */
+static SDL_Gamepad *family_of; /* the gamepad pad_family was found for */
+static const char *const icons_ini[CTL_ICONS_COUNT] = {"auto", "nintendo", "xbox", "playstation", "steam"};
 static int capture_action = -1, capture_pad, capture_conflict = -1;
 static Uint64 capture_until;
 static char ini_path[1024];
@@ -88,6 +91,11 @@ static void load(void) {
     if (!f) return;
     char line[160], dev[4], act[16], val[64];
     while (fgets(line, sizeof line, f)) {
+        if (sscanf(line, " icons = %63[a-z]", val) == 1) {
+            for (int i = 0; i < CTL_ICONS_COUNT; i++)
+                if (!strcmp(val, icons_ini[i])) icons = i;
+            continue;
+        }
         if (sscanf(line, " %3[a-z].%15[a-z] = %63[^\r\n]", dev, act, val) != 3) continue;
         for (size_t n = strlen(val); n && val[n - 1] == ' '; n--) val[n - 1] = 0;
         for (int i = 0; i < CTL_COUNT; i++) {
@@ -134,6 +142,24 @@ int controls_held(SDL_Gamepad *pad, int action) {
     return (k != SDL_SCANCODE_UNKNOWN && SDL_GetKeyboardState(NULL)[k]) || pad_held(pad, binds[action].pad);
 }
 
+/* A gamepad's family, for its button icons: by SDL's type, Valve's (the Steam Deck, the Steam Controller) by
+ * their maker, as Steam shows them as Xbox pads. Handheld PCs with Xbox buttons (ROG Ally, Legion Go) are Xbox
+ * pads to SDL, and so is a pad SDL can't tell. */
+static int family(SDL_Gamepad *pad) {
+    const char *name = SDL_GetGamepadName(pad);
+    if (SDL_GetGamepadVendor(pad) == 0x28DE || (name && SDL_strcasestr(name, "steam"))) return CTL_ICONS_STEAM;
+    switch (SDL_GetGamepadType(pad)) {
+    case SDL_GAMEPAD_TYPE_PS3:
+    case SDL_GAMEPAD_TYPE_PS4:
+    case SDL_GAMEPAD_TYPE_PS5: return CTL_ICONS_PLAYSTATION;
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO:
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR: return CTL_ICONS_NINTENDO;
+    default: return CTL_ICONS_XBOX;
+    }
+}
+
 uint32_t controls_read(SDL_Gamepad *pad) {
     uint32_t keys = 0;
     for (int i = 0; i < CTL_COUNT; i++) {
@@ -141,6 +167,7 @@ uint32_t controls_read(SDL_Gamepad *pad) {
     }
     if (pad) {
         pad_type = SDL_GetGamepadType(pad);
+        if (pad != family_of) family_of = pad, pad_family = family(pad);
         int ax = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX), ay = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY);
         if (ax < -STICK_PRESSED) keys |= KEY_LEFT;
         if (ax > STICK_PRESSED) keys |= KEY_RIGHT;
@@ -198,6 +225,24 @@ const char *controls_pad_label(int action) {
     SDL_GamepadButtonLabel l = SDL_GetGamepadButtonLabelForType(pad_type, (SDL_GamepadButton)b);
     if (l != SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN && l < (int)SDL_arraysize(face) && face[l]) return face[l];
     return names[b] ? names[b] : pad_ini_name(b);
+}
+
+int controls_pad_input(int action) { return binds[action].pad; }
+
+int controls_pad_default(int action) { return defaults[action].pad; }
+
+int controls_icons(void) { return icons; }
+
+void controls_set_icons(int i) {
+    icons = (i % CTL_ICONS_COUNT + CTL_ICONS_COUNT) % CTL_ICONS_COUNT;
+    save();
+}
+
+int controls_icons_shown(void) { return icons != CTL_ICONS_AUTO ? icons : pad_family; }
+
+const char *controls_icons_name(int i) {
+    static const char *const names[CTL_ICONS_COUNT] = {"Auto", "Nintendo", "Xbox", "PlayStation", "Steam Deck"};
+    return names[i];
 }
 
 /* ---- rebinding ---- */

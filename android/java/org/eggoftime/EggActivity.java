@@ -67,10 +67,14 @@ public class EggActivity extends SDLActivity {
         super.onDestroy();
     }
 
-    /* The first presentation display gets the Presentation; none, or another one: the old one goes. */
+    /* The first presentation display other than the activity's own gets the Presentation (a dual-screen handheld
+     * reports both its screens as presentation displays, the game's own among them); none, or another one: the old
+     * one goes. */
     private void followDisplays() {
-        Display[] ds = displays.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
-        Display d = ds.length > 0 ? ds[0] : null;
+        int own = getWindowManager().getDefaultDisplay().getDisplayId();
+        Display d = null;
+        for (Display x : displays.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION))
+            if (x.getDisplayId() != own) { d = x; break; }
         if (presentation != null && (d == null || presentation.getDisplay().getDisplayId() != d.getDisplayId())) {
             presentation.dismiss(); /* its surface is destroyed: the runtime stops drawing there */
             presentation = null;
@@ -78,6 +82,9 @@ public class EggActivity extends SDLActivity {
         if (d == null || presentation != null) return;
         Presentation p = new Presentation(this, d);
         p.setCancelable(false); /* Back on the second screen does not take the bottom screen away */
+        /* Never the focused window: keys (a gamepad's buttons) stay with the activity, where SDL reads them; touches
+         * still reach it. */
+        p.getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
         p.setOnDismissListener(x -> { if (presentation == p) presentation = null; });
         SurfaceView view = new SurfaceView(p.getContext());
         view.getHolder().addCallback(new SurfaceHolder.Callback() {
@@ -99,6 +106,16 @@ public class EggActivity extends SDLActivity {
             presentation = p;
         } catch (WindowManager.InvalidDisplayException e) { /* gone meanwhile */
         }
+    }
+
+    /* The ROM the app was opened with (ACTION_VIEW: a frontend's launch), as SDL opens it: a content:// URI as it is,
+     * a file:// one as its path; null if it was not. */
+    public static String viewRom() {
+        Activity a = SDL.getContext();
+        Intent i = a != null ? a.getIntent() : null;
+        Uri u = i != null && Intent.ACTION_VIEW.equals(i.getAction()) ? i.getData() : null;
+        if (u == null) return null;
+        return "file".equals(u.getScheme()) ? u.getPath() : u.toString();
     }
 
     /* The player's folder at the top of the shared storage. */

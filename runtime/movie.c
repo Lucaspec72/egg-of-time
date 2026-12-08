@@ -39,6 +39,7 @@
 #include "dispatch.h"
 #include "display.h"
 #include "movie.h"
+#include "single_screen.h"
 #include "rt.h"
 #include "steam_edges.h"
 #include "ui_text.h"
@@ -63,6 +64,7 @@ int movie_running(void) { return SDL_GetAtomicInt(&playing) || SDL_GetAtomicInt(
 void movie_reset(void) { SDL_SetAtomicInt(&game_playing, 0); }
 static AVFrame *latest;  /* latest frame to show: YUV420P or NV12 (under lock) */
 static uint64_t serial;  /* counts published frames (under lock) */
+static uint64_t first;   /* the serial of the playing movie's first frame (under lock): one before shows black */
 
 static void publish(AVFrame *f) {
     SDL_LockMutex(lock);
@@ -89,6 +91,7 @@ static SDL_Colorspace colorspace(const AVFrame *f) {
 static SDL_Texture *mv_tex;
 static int mv_tex_w, mv_tex_h, mv_tex_fmt, mv_tex_cs;
 static uint64_t mv_shown;
+static int movie_started; /* no frame of this movie shown yet: black, not a stale one */
 static AVFrame *mv_f;
 static float mv_aspect = 1;
 
@@ -98,11 +101,13 @@ static int movie_prepare(SDL_Renderer *ren) {
     if (!lock || !SDL_GetAtomicInt(&playing)) return 0;
     if (!mv_f) mv_f = av_frame_alloc();
     SDL_LockMutex(lock);
-    int fresh = serial != mv_shown && latest->buf[0];
+    int fresh = serial != mv_shown && latest->buf[0], started = mv_shown >= first;
     if (fresh) {
         mv_shown = serial;
         av_frame_ref(mv_f, latest);
     }
+    started |= fresh;
+    movie_started = started; /* the draw function needs it: our fork splits prepare from draw */
     SDL_UnlockMutex(lock);
     if (fresh) {
         int fmt = mv_f->format == AV_PIX_FMT_NV12 ? SDL_PIXELFORMAT_NV12 : SDL_PIXELFORMAT_IYUV;
@@ -138,7 +143,11 @@ static int movie_prepare(SDL_Renderer *ren) {
 
 int movie_draw(SDL_Renderer *ren) {
     if (!movie_prepare(ren)) return 0;
-    if (mv_tex) {
+    /* None of this movie's frames yet (upstream: no frame of the last movie when the next starts). */
+    if (!movie_started) {
+        SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
+        SDL_RenderClear(ren);
+    } else if (mv_tex) {
         int ow, oh;
         SDL_GetCurrentRenderOutputSize(ren, &ow, &oh);
         float w = (float)ow, h = w / mv_aspect;
@@ -467,6 +476,9 @@ static int play_file(const char *path, int masked, uint32_t skip_keys) {
     p.prev_keys = rt_keys;
     p.prev_touch = rt_touch_down;
     p.clock_ns = SDL_GetTicksNS();
+    SDL_LockMutex(lock);
+    first = serial + 1;
+    SDL_UnlockMutex(lock);
     SDL_SetAtomicInt(&playing, 1);
     AVPacket *pkt = av_packet_alloc();
     AVFrame *f = av_frame_alloc();
@@ -557,7 +569,7 @@ void rt_movie_play(CPU *cpu) {
     char path[1024];
     int masked;
     SDL_SetAtomicInt(&game_playing, 1);
-    if (cpu->resume_pc || !replacement(R[0], path, sizeof path, &masked) || !play_file(path, masked, KEY_START))
+    if (cpu->resume_pc || !replacement(R[0], path, sizeof path, &masked) || !play_file(path, masked, KEY_START | ss_movie_skip_keys()))
         game_movie_play(cpu);
     SDL_SetAtomicInt(&game_playing, 0);
 }
@@ -565,7 +577,9 @@ void rt_movie_play(CPU *cpu) {
  * sets up the bottom screen and the scene's result, which the front end reads next), r2 every frame (left out:
  * the bottom screen's animation), r3 when it ends (frees what r1 set up). */
 static void movie_play_scene(CPU *cpu);
+
 void rt_movie_play_scene(CPU *cpu) {
+    movie_theater_start();
     SDL_SetAtomicInt(&game_playing, 1);
     movie_play_scene(cpu);
     SDL_SetAtomicInt(&game_playing, 0);
@@ -579,7 +593,7 @@ static void movie_play_scene(CPU *cpu) {
     }
     uint32_t args[4] = {R[0], R[1], R[2], R[3]}, data = rt_r32(R[13]);
     if (args[1]) rt_call_game(cpu, args[1], 0, data, 0);
-    uint32_t skip_keys = args[2] == INTRO_FRAME ? 0xFFFu : KEY_START; /* 0xFFF: every button, A to Y */
+    uint32_t skip_keys = args[2] == INTRO_FRAME ? 0xFFFu : KEY_START | ss_movie_skip_keys(); /* 0xFFF: every button */
     int played = play_file(path, masked, skip_keys);
     if (args[3]) rt_call_game(cpu, args[3], 0, data, 0);
     if (!played) { /* the game's own movie, from the start */

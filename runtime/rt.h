@@ -107,7 +107,7 @@ void rt_switch_mode(CPU *cpu, uint32_t mode);
 
 /* ---- patches.c: the game's menu sounds for the runtime's menus ---- */
 void rt_menu_cursor_sound(void);  /* any thread: the game's cursor sound, played at its next VBlank wait */
-void rt_menu_sounds(CPU *cpu);    /* game thread, in SVC WaitByLoop: plays what was asked */
+void rt_menu_sounds(CPU *cpu, int halt); /* game thread, in SVC WaitByLoop (or OS_Halt: halt 1): plays what was asked */
 
 /* ---- input (written by the host thread) ---- */
 enum { KEY_A = 1 << 0, KEY_B = 1 << 1, KEY_SELECT = 1 << 2, KEY_START = 1 << 3, KEY_RIGHT = 1 << 4,
@@ -121,7 +121,11 @@ extern CPU *rt_cur_cpu; /* CPU state of the running game thread */
 void rt_threads_run(void (*boot)(CPU *cpu)); /* runs the game; returns only when it stops */
 void rt_threads_log(void);                     /* racy snapshot of every thread's return stack */
 extern int nx2_save_recovered_from_backup;
+#ifdef __cplusplus
+extern int nx2_front_end_active; /* the C++ glue only includes rt.h transitively; never uses it */
+#else
 extern _Atomic int nx2_front_end_active; /* only the game's save-check scene: frame-paced, run it fast */
+#endif
 /* Calls a game function from runtime C code with arguments in r0-r2; returns r0. */
 uint32_t rt_call_game(CPU *cpu, uint32_t addr, uint32_t a0, uint32_t a1, uint32_t a2);
 

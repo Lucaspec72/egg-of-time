@@ -80,6 +80,16 @@ if(WIN32)
 endif()
 endif()
 
+# RecompLauncher's achievements (third_party/rl_achievements, used by runtime/local_achievements.c): reports the
+# game's achievements to the launcher as events when it started the game; does nothing otherwise. Events only:
+# events_only/rc_runtime.h stands in for the SDK's own rcheevos (see there).
+add_library(rl_achievements STATIC third_party/rl_achievements/rl_achievements.c
+    third_party/rl_achievements/cjson/cJSON.c)
+target_include_directories(rl_achievements PUBLIC third_party/rl_achievements
+    PRIVATE third_party/rl_achievements/events_only third_party/rl_achievements/cjson)
+target_compile_options(rl_achievements PRIVATE -w)
+set_target_properties(rl_achievements PROPERTIES C_EXTENSIONS ON)
+
 # The version the runtime gives RetroAchievements (its user agent); releases set it to their tag.
 set(EGG_VERSION "dev" CACHE STRING "Version of this build")
 
@@ -98,6 +108,7 @@ set(RUNTIME_SOURCES
     runtime/gfx_rom.c
     runtime/card.c
     runtime/cheats.c
+    runtime/code_hint.c
     runtime/gx.c
     runtime/hw.c
     runtime/inflate.c
@@ -116,9 +127,11 @@ set(RUNTIME_SOURCES
     runtime/resume_files.c
     runtime/android_files.c
     runtime/ui_panel.c
+    runtime/auto_battle.c
     runtime/shop_list.c
     runtime/equip_list.c
     runtime/game_list.c
+    runtime/extras_list.c
     runtime/touch_menu.c
     runtime/battle_scroll.c
     runtime/screen_fit.c
@@ -136,11 +149,14 @@ set(RUNTIME_SOURCES
     runtime/single_screen.c
     runtime/thread.c
     runtime/translation.c
+    runtime/ui_buttons.c
+    runtime/button_art.c
     runtime/ui_font.c
     runtime/ui_text.c
     runtime/video.c
     runtime/sampler.c
-    runtime/widescreen.c)
+    runtime/widescreen.c
+    runtime/movie_theater.c)
 if(EGG_MEDIA)
     list(APPEND RUNTIME_SOURCES runtime/movie.c runtime/music.c runtime/sound_mod.c)
 else()
@@ -257,6 +273,20 @@ else()
     # shadow the system one, and libounce's dynlink.h needs the system's). The -run mode's sys/mman.h does
     # not exist in newlib: a stub header, and the calls' stubs below in game_build.c.
     file(COPY ${tinycc_SOURCE_DIR}/libtcc.h DESTINATION ${CMAKE_BINARY_DIR}/tcc)
+    # rl-achievements' launcher socket (third_party/rl_achievements) includes sys/un.h, which
+    # newlib has no use for on the console: a stub keeps the library building; there is no
+    # RecompLauncher there, and conn_open() simply finds no connection.
+    file(WRITE ${CMAKE_BINARY_DIR}/tcc/sys/un.h [[
+#ifndef SYS_UN_STUB
+#define SYS_UN_STUB
+#include <sys/socket.h>
+#define htons(x) __builtin_bswap16(x)
+#define htonl(x) __builtin_bswap32(x)
+#define AF_UNIX 1
+struct sockaddr_un { unsigned short sun_family; char sun_path[108]; };
+#endif
+]])
+    target_include_directories(rl_achievements PRIVATE ${CMAKE_BINARY_DIR}/tcc)
     # _tcc_open with a fallback: open() failing on a relative path retries through the data folder's device
     # prefix (runtime/game_build.c sets tcc_data_prefix), so TinyCC's file access works with or without a
     # working chdir on the console. Bracket arguments keep the CMake escaping out of the way.
@@ -318,6 +348,7 @@ if(NOT ANDROID)
     # The resume state's start-up decision (tools/resume_test.c), built on request.
     add_executable(resume_test EXCLUDE_FROM_ALL tools/resume_test.c runtime/resume_files.c)
     target_link_libraries(resume_test PRIVATE SDL3::SDL3)
+
     # The steel System Settings screen on a fake menu (tools/touch_menu_test.c), built on request.
     add_executable(touch_menu_test EXCLUDE_FROM_ALL tools/touch_menu_test.c runtime/touch_menu.c
         runtime/ui_panel.c)
@@ -326,6 +357,7 @@ if(NOT ANDROID)
     add_executable(layout_test EXCLUDE_FROM_ALL tools/layout_test.c runtime/screen_fit.c runtime/vpad.c runtime/second_display.c)
     target_link_libraries(layout_test PRIVATE SDL3::SDL3)
 endif()
+target_link_libraries(eggoftime PRIVATE rl_achievements)
 if(EGG_RETROACHIEVEMENTS)
     target_link_libraries(eggoftime PRIVATE rcheevos CURL::libcurl)
 endif()

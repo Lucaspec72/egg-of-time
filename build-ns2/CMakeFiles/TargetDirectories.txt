@@ -1,4 +1,5 @@
 /work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/CMakeFiles/rcheevos.dir
+/work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/CMakeFiles/rl_achievements.dir
 /work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/CMakeFiles/eggoftime.dir
 /work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/CMakeFiles/tcc.dir
 /work/Chrono Trigger EoT NX2/egg-of-time/build-ns2/CMakeFiles/strips_test.dir

@@ -16,7 +16,7 @@ typedef enum { BUI_NONE, BUI_IDLE, BUI_COMMANDS, BUI_TECHS, BUI_ITEMS, BUI_TARGE
  * SWITCH: a ready member's card, one touch at (bx, by) of the bottom screen (as on the DS, it makes the member
  * the one commanded). TOUCH: a tap at (bx, by) of the bottom screen (a tech row, an item cell, a target),
  * lit: the one the game has chosen. */
-enum { BUI_HIT_NONE, BUI_HIT_TOUCH, BUI_HIT_RUN, BUI_HIT_BACK, BUI_HIT_ENTRY, BUI_HIT_SWITCH, BUI_HIT_COMMAND };
+enum { BUI_HIT_NONE, BUI_HIT_TOUCH, BUI_HIT_RUN, BUI_HIT_BACK, BUI_HIT_ENTRY, BUI_HIT_SWITCH, BUI_HIT_COMMAND , BUI_HIT_AUTO };
 typedef struct BuiHit { short x0, y0, x1, y1; short action; short bx, by; char lit, arrow; } BuiHit;
 
 /* A finger scrolling a list: offset follows it (up: the later entries), let go moving, it flings on and slows

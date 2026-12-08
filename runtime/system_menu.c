@@ -30,9 +30,10 @@
  * like the settings; B or SELECT goes back to the settings.
  *
  * A on Controls opens the button mapping: a row per DS button, fast forward and the save state slots, with its
- * keyboard key and gamepad button. Left/Right pick the key or the button, A waits for the new one (controls_capture), a
- * last row restores the defaults; B or SELECT goes back to the settings. After a rebinding, input is kept from
- * the menu until every key is released, so the new key does not act on the menu.
+ * keyboard key and gamepad button. Left/Right pick the key or the button, A waits for the new one (controls_capture);
+ * the Button icons row picks the icons the texts show for the buttons (Auto: the family of the pad in use), and a
+ * last row restores the defaults; B or SELECT goes back to the settings. After a rebinding, input is kept from the
+ * menu until every key is released, so the new key does not act on the menu.
  *
  * The look follows the game's Game Settings screen, drawn by the runtime so it is the same wherever the menu
  * opens: a striped dark backdrop, light bevelled bars (header, footer), dark bevelled buttons, the
@@ -75,7 +76,8 @@
 #define ROW_STEAM_PATH (SET_COUNT + 7) /* the Connect Steam version page's first row */
 #define ROW_QUIT (SET_COUNT + 8)   /* Quit to title: the last row */
 #define ROW_COUNT (SET_COUNT + 9)
-#define ROW_RESET CTL_COUNT /* the Controls page's last row */
+#define ROW_ICONS CTL_COUNT        /* the Controls page's button icons, Left/Right to change */
+#define ROW_RESET (CTL_COUNT + 1) /* the Controls page's last row */
 #define ROWS_SHOWN 8        /* between the header and the footer */
 #define CH_SLOT 2           /* rows an achievement takes on the RetroAchievements page */
 #define CH_PAGE (ROWS_SHOWN / CH_SLOT - 1)
@@ -220,6 +222,10 @@ static void controls_input(uint32_t act) {
     if (act & (KEY_B | KEY_SELECT)) controls_page = 0;
     if (act & KEY_UP) ctl_cursor = (ctl_cursor + ROW_RESET) % (ROW_RESET + 1);
     if (act & KEY_DOWN) ctl_cursor = (ctl_cursor + 1) % (ROW_RESET + 1);
+    if (ctl_cursor == ROW_ICONS) {
+        if (act & (KEY_LEFT | KEY_RIGHT)) controls_set_icons(controls_icons() + (act & KEY_LEFT ? -1 : 1));
+        return;
+    }
     if (act & (KEY_LEFT | KEY_RIGHT)) ctl_pad = !ctl_pad;
     if (act & KEY_A) {
         if (ctl_cursor == ROW_RESET) {
@@ -612,22 +618,22 @@ static const char *row_value(int i, int w) {
     if (i == ROW_GAMESHARE) return ui_text("A: Go to options");
     if (i == ROW_STEAM) return ui_text("Loaded");
 #else
-    if (i == ROW_STEAM) return ui_text("A: Go to Config");
+    if (i == ROW_STEAM) return ui_text("{A} Go to Config");
 #endif
     if (i == ROW_STEAM_PATH) return fit(ui_text(se_available() ? "Connected!" : "Press A to search folder"), w);
-    if (i == ROW_CONTROLS) return ui_text("A: change");
+    if (i == ROW_CONTROLS) return ui_text("{A} change");
     if (i == ROW_CHEATS) { /* On while any cheat is */
         int on = 0;
         for (int c = SET_CHEATS; c < SET_COUNT; c++) on |= display_setting_get(c);
         return ui_text(on ? "On" : "Off");
     }
-    if (i == ROW_QUIT) return fit(ui_text(quit_asked && cursor == ROW_QUIT ? "Sure? A: Yes  B: No" : "A: quit"), w);
+    if (i == ROW_QUIT) return fit(ui_text(quit_asked && cursor == ROW_QUIT ? "Sure? {A} Yes  {B} No" : "{A} quit"), w);
     if (i == ROW_CHEEVOS) {
         int st = cheevos_state();
-        return st == CHEEVOS_LOGGED_IN ? fit(cheevos_user(), w) : ui_text(st == CHEEVOS_LOGGING_IN ? "Logging in..." : "A: log in");
+        return st == CHEEVOS_LOGGED_IN ? fit(cheevos_user(), w) : ui_text(st == CHEEVOS_LOGGING_IN ? "Logging in..." : "{A} log in");
     }
     if (i != ROW_DUMP && i != ROW_DUMP_AUDIO) return fit(ui_text(display_setting_label(i, display_setting_get(i))), w);
-    if (!(i == ROW_DUMP ? gfxdump_running() : sounddump_running())) return ui_text("A: dump");
+    if (!(i == ROW_DUMP ? gfxdump_running() : sounddump_running())) return ui_text("{A} dump");
     dump_progress(&done, &total, &share);
     SDL_snprintf(buf, sizeof buf, "%d%%", (int)(share * 100));
     return buf;
@@ -692,6 +698,15 @@ static void draw_controls(uint32_t *s) {
             centered(s, ui_text("Reset to defaults"), b, sel ? UI_WHITE : UI_GREY);
             continue;
         }
+        if (r == ROW_ICONS) {
+            UiRect lb = {6, y, 164, ROW_H}, vb = {174, y, 76, ROW_H};
+            ui_panel(s, lb, sel ? &UI_BUTTON_LIT : &UI_BUTTON);
+            ui_draw_text(s, ui_text("Button icons"), lb.x + 6, y + 4, sel ? UI_WHITE : UI_GREY);
+            ui_panel(s, vb, &UI_BUTTON);
+            if (sel) ui_frame(s, vb, UI_TEAL);
+            centered(s, ui_text(controls_icons_name(controls_icons())), vb, sel ? UI_YELLOW : UI_WHITE);
+            continue;
+        }
         UiRect lr = {6, y, 82, ROW_H}, cells[2] = {{92, y, 78, ROW_H}, {174, y, 76, ROW_H}};
         ui_panel(s, lr, sel ? &UI_BUTTON_LIT : &UI_BUTTON);
         ui_draw_text(s, ui_text(controls_name(r)), lr.x + 6, y + 4, sel ? UI_WHITE : UI_GREY);
@@ -710,7 +725,7 @@ static const char *field_value(int row, int w) {
     static char buf[80];
     const char *text = row == CH_NAME ? ch_name : ch_password;
     if (row == CH_NAME && cheevos_state() == CHEEVOS_LOGGED_IN) return fit(cheevos_user(), w);
-    if (!text[0] && typing != row) return ui_text("A: type");
+    if (!text[0] && typing != row) return ui_text("{A} type");
     size_t n = 0;
     if (row == CH_PASSWORD) {
         for (const char *p = text; *p && n < 40; p++) {
@@ -848,7 +863,7 @@ static void draw_cheevos(uint32_t *s) {
             UiRect b = {6, y, 244, ROW_H};
             ui_panel(s, b, sel ? &UI_BUTTON_LIT : &UI_BUTTON);
             if (sel) ui_frame(s, b, UI_TEAL);
-            const char *label = rows[r] == CH_RESET                        ? (reset_asked && sel ? "Reset all? A: Yes  B: No" : "Reset Egg of Time achievements")
+            const char *label = rows[r] == CH_RESET                        ? (reset_asked && sel ? "Reset all? {A} Yes  {B} No" : "Reset Egg of Time achievements")
                                 : rows[r] == CH_LOGOUT                     ? "Log out"
                                 : cheevos_state() == CHEEVOS_LOGGING_IN ? "Logging in..."
                                                                         : "Log in";
@@ -885,12 +900,12 @@ static const char *cheevos_footer(void) {
     switch (rows[ch_cursor]) {
     case CH_RA: return ui_text("Achievements of retroachievements.org.");
     case CH_LOCAL: return ui_text("Kept on this computer, while logged out.");
-    case CH_RESET: return ui_text(reset_asked ? "A: forget them all. B: keep them." : "Forget every Egg of Time achievement.");
+    case CH_RESET: return ui_text(reset_asked ? "{A} forget them all. {B} keep them." : "Forget every Egg of Time achievement.");
     case CH_NAME:
         return ui_text(cheevos_state() == CHEEVOS_LOGGED_IN ? "Achievements unlock as you play." : "Your retroachievements.org name.");
     case CH_PASSWORD: return ui_text("Only a login token is saved.");
     case CH_LOGIN: return ui_text("No keyboard? See retroachievements.ini");
-    default: return ui_text("A: log out.");
+    default: return ui_text("{A} log out.");
     }
 }
 
@@ -937,16 +952,17 @@ void sysmenu_draw(uint32_t *s) {
 
     const char *footer = ui_text(descriptions[cursor]);
     if (cursor == SET_SHADER && display_shader_path()) footer = fit(display_shader_path(), 208);
-    if (confirm) footer = ui_text("A: confirm.  B: not now.");
+    if (confirm) footer = ui_text("{A} confirm.  {B} not now.");
     else if (dumping() && !controls_page && !cheevos_page) footer = ui_text("Closing the menu leaves it running.");
     else if (controls_page && controls_capturing() && controls_capture_conflict()) {
         static char used[96];
         SDL_snprintf(used, sizeof used, ui_text("%s uses that one. Press another."), ui_text(controls_capture_conflict()));
         footer = used;
     } else if (controls_page && controls_capturing()) footer = ui_text(ctl_pad ? "Press a gamepad button. Esc: cancel." : "Press a key. Esc: cancel.");
-    else if (controls_page) footer = ui_text(ctl_cursor == ROW_RESET ? "A: restore the default controls." :
+    else if (controls_page) footer = ui_text(ctl_cursor == ROW_RESET ? "{A} restore the default controls." :
+                                             ctl_cursor == ROW_ICONS ? "Left/Right: the buttons' icons. Auto: the pad's." :
                                              ctl_cursor == CTL_EXIT_GAME ? "Hold for 3 seconds to exit the game." :
-                                             "A: change.  Left/Right: key or pad.");
+                                             "{A} change.  Left/Right: key or pad.");
     else if (cheevos_page) footer = cheevos_footer();
     ui_panel(s, (UiRect){0, 166, 222, 26}, &UI_BAR);
     draw_lines(s, footer, 8, ui_text_width(footer) <= 208 ? 175 : 170, 208, UI_WHITE);
@@ -1031,7 +1047,14 @@ SmRow sysmenu_row(int row, int value_w) {
         r.lit = c == ctl_cursor;
         if (c == ROW_RESET) {
             r.title = ui_text("Reset to defaults");
-            r.description = ui_text("A: restore the default controls.");
+            r.description = ui_text("{A} restore the default controls.");
+            return r;
+        }
+        if (c == ROW_ICONS) {
+            r.kind = SM_ROW_CHOICE, r.title = ui_text("Button icons");
+            r.value = ui_text(controls_icons_name(controls_icons()));
+            r.description = ui_text("The buttons' icons. Auto: the pad's.");
+            r.count = CTL_ICONS_COUNT, r.current = controls_icons();
             return r;
         }
         int capturing = controls_capturing() && r.lit;
@@ -1096,7 +1119,10 @@ SmRow sysmenu_row(int row, int value_w) {
     return r;
 }
 
-const char *sysmenu_choice_label(int row, int value) { return ui_text(display_setting_label(row, value)); }
+const char *sysmenu_choice_label(int row, int value) {
+    if (controls_page && row == ROW_ICONS) return ui_text(controls_icons_name(value));
+    return ui_text(display_setting_label(row, value));
+}
 
 void sysmenu_press(int row, uint32_t keys) {
     if (place == SS_MENU_NONE) return;
@@ -1107,6 +1133,11 @@ void sysmenu_press(int row, uint32_t keys) {
 }
 
 void sysmenu_pick(int row, int value) {
+    if (place != SS_MENU_NONE && controls_page && row == ROW_ICONS) {
+        ctl_cursor = ROW_ICONS;
+        controls_set_icons(value);
+        return;
+    }
     if (place == SS_MENU_NONE || controls_page || cheevos_page || row < 0 || row >= SET_COUNT) return;
     cursor = row;
 #ifdef __SWITCH2__

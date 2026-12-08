@@ -38,6 +38,7 @@
 #include <sys/wait.h>
 #endif
 
+#include "android_files.h"
 #include "controls.h"
 #include "dispatch.h"
 #include "display.h"
@@ -210,7 +211,7 @@ static void show(const char *const *lines, int count, float progress) {
         }
     }
     const uint32_t *const screens[3] = {screen, blank, screen};
-    display_frame(screens, NULL, NULL, NULL, SCREEN_W, SCREEN_H, 1, 0, 0, NULL);
+    display_frame(screens, NULL, NULL, NULL, SCREEN_W, SCREEN_H, 1, 0, 0, NULL, NULL);
 }
 
 /* A tap (left click; Android makes taps clicks) pump saw on the screen the start-up screens are drawn on, pressed
@@ -302,7 +303,7 @@ static void show_choices(const char *const *lines, int count, const char *const 
                      i == at ? UI_YELLOW : UI_WHITE);
     }
     const uint32_t *const screens[3] = {screen, blank, screen};
-    display_frame(screens, NULL, NULL, NULL, SCREEN_W, SCREEN_H, 1, 0, 0, NULL);
+    display_frame(screens, NULL, NULL, NULL, SCREEN_W, SCREEN_H, 1, 0, 0, NULL, NULL);
 }
 
 /* The button under a DS pixel, or -1. */
@@ -326,10 +327,6 @@ int game_build_choose(const char *const *text, int count, const char *const *cho
         k += got;
     }
     SDL_Gamepad *pad = NULL;
-    int pads = 0;
-    SDL_JoystickID *ids = SDL_GetGamepads(&pads);
-    if (ids && pads > 0) pad = SDL_OpenGamepad(ids[0]);
-    SDL_free(ids);
     uint32_t held = ~0u; /* keys held when the screen opens act only once released */
     int at = 0, chosen = -2, touch_held = 1; /* likewise a finger: a pick needs a new press */
     rt_log("choose: %s (at %llu ms)", count > 1 ? text[1] : text[0], (unsigned long long)SDL_GetTicks());
@@ -341,6 +338,15 @@ int game_build_choose(const char *const *text, int count, const char *const *cho
     tap_since = SDL_GetTicksNS() + TAP_DELAY_MS * SDL_NS_PER_MS;
     while (chosen == -2) {
         if (!pump(NULL)) break;
+        /* The gamepad sought on every frame until one is open: one connected after the screen opened, or one Windows
+         * reports a moment after the start (#60), was never read. */
+        if (pad && !SDL_GamepadConnected(pad)) SDL_CloseGamepad(pad), pad = NULL;
+        if (!pad) {
+            int pads = 0;
+            SDL_JoystickID *ids = SDL_GetGamepads(&pads);
+            if (ids && pads > 0) pad = SDL_OpenGamepad(ids[0]);
+            SDL_free(ids);
+        }
         uint32_t keys = controls_read(pad) | (extra_keys ? extra_keys(SDL_GetTicks()) : 0), pressed = keys & ~held;
         held = keys;
         int tx, ty, touching = test_touch && test_touch(SDL_GetTicks(), &tx, &ty);
@@ -352,8 +358,10 @@ int game_build_choose(const char *const *text, int count, const char *const *cho
             if (hit >= 0) at = chosen = hit;
         }
         if (chosen != -2) break;
-        if (pressed & KEY_UP) at = (at + n - 1) % n;
-        if (pressed & KEY_DOWN) at = (at + 1) % n;
+        /* Held at the ends, not wrapped: with two choices a second DOWN (or a stick bouncing past its threshold) went
+         * back to the first, and "Go to the title screen" resumed the game (#60). */
+        if ((pressed & KEY_UP) && at > 0) at--;
+        if ((pressed & KEY_DOWN) && at < n - 1) at++;
         if (pressed & KEY_A) chosen = at;
         else if ((pressed & KEY_B) && cancel >= 0) chosen = cancel;
         show_choices(shown, k, choices, n, at);
@@ -390,6 +398,7 @@ static char picked_path[1024];
 
 static void SDLCALL on_pick(void *user, const char *const *files, int filter) {
     (void)user, (void)filter;
+    if (!files) rt_log("rom: the file dialog failed: %s", SDL_GetError());
     if (files && files[0]) snprintf(picked_path, sizeof picked_path, "%s", files[0]);
     SDL_SetAtomicInt(&picked, files && files[0] ? 1 : -1);
 }
@@ -406,7 +415,13 @@ static int ask_rom(const char *const *text, int count) {
 
 /* Asks for the ROM file and loads it; 0 if the window was closed. */
 static int pick_rom(void) {
+#ifdef __ANDROID__
+    /* Every file: the picker filters by the MIME type Android gives "nds", which some firmware sets while the place
+     * the ROM is in reports another (the ROM then shown but greyed out). The SHA-1 check turns away a wrong file. */
+    static const SDL_DialogFileFilter filter = {"All files", "*"};
+#else
     static const SDL_DialogFileFilter filter = {"Nintendo DS ROM (*.nds)", "nds"};
+#endif
     const char *const ask[] = {"Egg of Time", ui_text("Choose your Chrono Trigger ROM"), ui_text("(a .nds file)")};
     const char *const none[] = {ui_text("No ROM chosen"), ui_text("The game needs your own Chrono Trigger ROM.")};
     for (;;) {
@@ -458,6 +473,15 @@ static int load_rom(const char *rom_arg, int release) {
         }
         return ok;
     }
+#ifdef __ANDROID__
+    /* Opened with a ROM (a frontend's launch): it, when none is kept yet, instead of the picker. The read access
+     * the URI gives lasts as long as the activity: the ROM is copied to rom/ below. */
+    char view[1024];
+    if (!ok && android_view_rom(view, sizeof view)) {
+        rt_log("rom: opened with %s", view);
+        ok = rt_load_rom(view);
+    }
+#endif
     for (;;) {
         if (!ok && !pick_rom()) return 0;
         sha1_hex(rt_rom.data, rt_rom.size, rom_sha);

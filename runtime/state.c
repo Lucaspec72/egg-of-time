@@ -21,7 +21,9 @@
 #include <string.h>
 
 #include "movie.h"
+#include "local_achievements.h"
 #include "rt.h"
+#include "single_screen.h"
 #include "widescreen.h"
 
 #define STATE_MAGIC "EGGSTATE"
@@ -254,6 +256,7 @@ static void all_state(RtStateIO *s) {
     spu_state(s);
     threads_state(s);
     ws_state(s); /* optional */
+    ss_state(s); /* optional */
 }
 
 /* Saving: the snapshot, handed to the writer thread. Its buffer is kept for the next one (one is written at a time),
@@ -355,4 +358,5 @@ void rt_state_apply_requested(void) {
     refresh_rom_tables();
     rt_log("state: loaded %s (frame %llu)", rt_state_load_path, (unsigned long long)rt_frame_count);
     cheevos_reset();
+    la_state_loaded();
 }

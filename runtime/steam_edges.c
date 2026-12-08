@@ -367,6 +367,7 @@ static struct {
     int built, ready;    /* built: 1 from the Steam pixels, 2 with the room's tiles too; ready: it has edges */
     int w, h, xoff;      /* cells, and the columns left of the map's column 0 */
     int x0, x1;          /* the world columns from the first cell beside the room to the last (pixels) */
+    int view0, view1;    /* those the view may go to (se_span) */
     int32_t *grid[4];    /* by BG: (2w x 2h) 8x8 tiles, se_at's codes */
     uint8_t *pictures;   /* 64 bytes each */
     SeSource *sources;   /* with HD art loaded: 64 each, where each picture pixel came from */
@@ -595,6 +596,10 @@ static void build_room(int own_tiles) {
     room.w = w, room.h = h, room.xoff = beyond / 2;
     for (int b = 1; b < 4; b++) room.grid[b] = calloc((size_t)4 * w * h, sizeof *room.grid[b]);
     int first = w, last = -1;
+    /* Tiles where layer 1 (plane 3) put a priority tile on BG1: layer 0's tile there goes over it on BG1 as well, as
+     * the Steam release draws its planes in order (Frog's place in the Cursed Woods, location 0x8d: layer 1's black
+     * beside the room is priority tiles, and hid layer 0's canopy, all but its own priority tufts left floating). */
+    uint8_t *hi_below = calloc((size_t)4 * w * h, 1);
     static const int8_t below[4] = {1, 1, 2, 3}; /* by plane: its BG (the priority tiles all go to BG1) */
     for (int plane = 3; plane >= 0 && room.grid[1] && room.grid[2] && room.grid[3]; plane--) {
         for (int r = 0; r < h; r++)
@@ -614,13 +619,18 @@ static void build_room(int own_tiles) {
                         for (int y = 0; y < 8; y++)
                             for (int x = 0; x < 8; x++) px[y * 8 + x] = sheet ? sheet[(sy + y) * 256 + sx + x] : 0;
                         same_source(hd_src, sheet && pages_hd[page] ? pages_hd[page][sy / 8 * 32 + sx / 8] : 0, 0, 0, 0);
-                        lay(below[plane], tx, ty, 0, px, hd_src);
+                        lay(plane == 2 && hi_below && hi_below[(size_t)ty * 2 * w + tx] ? 1 : below[plane], tx, ty, 0, px, hd_src);
                         continue;
                     }
                     size_t at = (size_t)(v - 1) * 12 + (size_t)k * 3;
                     if (!table || at + 3 > table_n) continue;
                     const uint8_t *d = table + at;
                     int bg = plane >= 2 && (d[2] & 1) ? 1 : below[plane];
+                    if (hi_below && plane >= 2) {
+                        uint8_t *hb = &hi_below[(size_t)ty * 2 * w + tx];
+                        if (plane == 3 && bg == 1) *hb = 1;
+                        else if (plane == 2 && *hb) bg = 1;
+                    }
                     uint32_t entry = (uint32_t)(d[0] | (d[1] & 3) << 8 | ((d[1] >> 2) & 1) << 10 | ((d[1] >> 3) & 1) << 11 | (d[1] >> 4) << 12);
                     uint8_t own[3] = {0}; /* the DS game's definition of that corner */
                     for (int i = 0; i < 3 && own_tiles; i++) own[i] = (uint8_t)rt_r8(room.metatiles + (uint32_t)at + (uint32_t)i);
@@ -633,12 +643,18 @@ static void build_room(int own_tiles) {
                 }
             }
     }
-    free(ext), free(table);
+    free(ext), free(table), free(hi_below);
     if (last < 0 || !room.grid[1] || !room.grid[2] || !room.grid[3]) return;
     room.x0 = (first - room.xoff) * 16, room.x1 = (last - room.xoff + 1) * 16;
+    /* The edges are the map's, beyond its sides (w - 2 xoff columns): the view goes over them past a room's bound
+     * that is the map's side. Past one inside the map lies the map's other part, never shown in the room: at
+     * location 0x18b (bounds 32..63 of 64 columns) its floor without the ground over it, a dark band. */
+    room.view0 = room.left == 0 ? room.x0 : room.left * 16;
+    room.view1 = room.right == w - 2 * room.xoff - 1 ? room.x1 : (room.right + 1) * 16;
     room.ready = 1;
     if (getenv("EGG_STEAM_LOG"))
-        rt_log("Steam room edges: location 0x%x, %d x %d cells, columns %d..%d, %d pictures%s", room.location, w, h, room.x0, room.x1,
+        rt_log("Steam room edges: location 0x%x, %d x %d cells, columns %d..%d (the view's %d..%d), %d pictures%s", room.location, w, h,
+               room.x0, room.x1, room.view0, room.view1,
                room.pictures_n, own_tiles ? ", the room's tiles" : "");
 }
 
@@ -681,7 +697,7 @@ int se_room(int location, int left, int right, uint32_t metatiles, uint32_t chr)
     return room.ready;
 }
 
-void se_span(int *x0, int *x1) { *x0 = room.x0, *x1 = room.x1; }
+void se_span(int *x0, int *x1) { *x0 = room.view0, *x1 = room.view1; }
 
 void se_room_columns(int *x0, int *x1) {
     *x0 = *x1 = 0;

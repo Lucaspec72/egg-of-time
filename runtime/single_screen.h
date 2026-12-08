@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+#include "rt.h"
+
 /* Build option (CMake EGG_SINGLE_SCREEN, default ON). Off keeps the DS's two-screen presentation and
  * defaults, for ports to devices with two screens. */
 #ifndef EGG_SINGLE_SCREEN
@@ -13,6 +15,8 @@
  * window shows both DS screens as they are). Off, the scenes are still told apart for the System Settings
  * menu, but the main screen is the top screen and the keys reach the game unchanged. */
 int ss_enabled(void);
+/* Game thread: the keys besides START that stop a movie now (B in the Theater on one screen). */
+uint32_t ss_movie_skip_keys(void);
 void ss_set_enabled(int on);
 /* Any thread: the one-screen layouts apply: single screen mode on, with the main screen shown alone
  * (display_main_only). */
@@ -41,6 +45,7 @@ int ss_menu_place(void);
 int ss_select_opens_menu(void);
 /* The game drew the SELECT button's label as "System settings" (patches.c): no label painted over it. */
 void ss_set_select_drawn(int drawn);
+void ss_state(RtStateIO *s); /* save states: whether the game drew it (optional, after ws_state) */
 /* Any thread: the virtual pad (vpad.c) belongs on screen now: the main screen shown alone, in play where the DS takes
  * no touch (the field and world map, the warp, the race, the Epoch's ride) and in their Classic-mode battles (a DS-mode
  * battle is played by touch). Set as each frame is composed. */
@@ -55,9 +60,6 @@ int ss_battle_results(void);
  * map panel. Any thread: the rows at the top of the main screen the map may cover now (0: it is not shown). */
 enum { SS_MAP_X = 26, SS_MAP_Y = 26, SS_MAP_W = 204, SS_MAP_H = 140 };
 int ss_minimap_rows(void);
-/* The game's Extras menu (overlay 9's cOmake* scenes) is running: the host
- * temporarily uses a side-by-side layout with the bottom screen on the left. */
-int ss_extras_active(void);
 /* Builds the main screen from both screens of a finished frame (each 256x192 ABGR8888) and the top screen
  * with its widescreen margins (wide_w columns), and the bottom screen with sprites moved and the same margins
  * (ss_bottom_shift; NULL when not drawn) with which of its pixels are sprites; returns the main screen's width

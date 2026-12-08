@@ -1,6 +1,8 @@
 /* Widescreen support for the field (widescreen.c). Game thread only. */
 #pragma once
 
+#include <stdint.h>
+
 /* Before a frame is drawn: in the field, writes the background map columns the top screen's margins show
  * (margin columns each side, and rows above and below when zoomed out) and widens the sprite renderer's view to
  * them; elsewhere (or margin 0) puts the view back to the DS screen. limit: the columns a side actually shown, to
@@ -15,6 +17,7 @@ int ws_elevator(void); /* the elevator's room (2300 A.D., location 0x7f) is show
 /* BG bg's share of that shift: a layer scrolling at its own rate to the room's moves by as much of it. */
 void ws_bg_shift(int bg, int *x, int *y);
 int ws_drift_dy(int bg); /* rows a layer drifting on its own is drawn beyond the game's scroll */
+int ws_drift_bgs(void);  /* the BGs drifting on their own (bit per BG): no room layers */
 /* How far this frame's sprites in the world are to be moved to go with that shift. */
 void ws_sprite_lag(int *x, int *y);
 /* Columns the game's sprite coordinates are shifted by (the widened view's left margin; 0 normally). */
@@ -52,6 +55,11 @@ int ws_wide_picture_bgs(void);
 /* In the field: the BGs (bit per BG: BG0, BG3) at scroll 0 that hold a picture of their own, not the room map's
  * layer (the prison bridge's sky); their margins show the screen reflected. 0 otherwise. */
 int ws_picture_bgs(void);
+/* The world map's clouds (BG0, scrolled to hofs, vofs this frame): where its drift counter places them between
+ * whole pixels, in screen pixels (*dx right, *dy down); 0 when they are not drifting. Once per frame. */
+int ws_world_clouds(uint16_t hofs, uint16_t vofs, float *dx, float *dy);
+/* The field's drifting fog (BG0) between its whole pixels, as ws_world_clouds: 0 when there is none. */
+int ws_field_fog(uint16_t hofs, uint16_t vofs, float *dx, float *dy);
 /* A one-screen room holding a radial picture centred in it: the room's rectangle in screen coordinates (the camera's,
  * x1 and y1 exclusive). */
 typedef struct WsRadial { int x0, y0, x1, y1; } WsRadial;
